@@ -8,6 +8,8 @@ Starting something new, or working on a project you already have? Say what you w
 Underswell puts AI agents to work on it, on your own computer. It runs the tests itself and shows you
 what changed and what proves it. You have the last word.
 
+**Underswell builds Underswell.** Its own changes go through the same tasks, tests and review that yours will.
+
 ## One task, from words to commit
 
 1. You add your project's folder. An agent works out how to run it, and Underswell repeats those steps in a new
