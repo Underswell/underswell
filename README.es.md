@@ -4,9 +4,9 @@
 
 [English](README.md) · [www.underswell.ai](https://www.underswell.ai)
 
-Usted tiene un proyecto, quiere hacerle cambios y quiere verlos comprobados antes de quedarse con ellos.
-Underswell pone agentes de inteligencia artificial a hacer ese trabajo en su propia máquina. Ejecuta él mismo
-las pruebas, le muestra el cambio completo y espera su decisión.
+¿Empieza un proyecto nuevo o ya tiene uno en marcha? Diga con sus palabras lo que quiere lograr.
+Underswell pone a trabajar en ello a agentes de inteligencia artificial, en su propia computadora. Ejecuta él
+mismo las pruebas y le muestra qué cambió y qué lo demuestra. Usted tiene la última palabra.
 
 ## Una tarea, desde las palabras hasta el commit
 

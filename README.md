@@ -4,9 +4,9 @@
 
 [Español](README.es.md) · [www.underswell.ai](https://www.underswell.ai)
 
-You have a project and you want changes made to it, and you want to see them proved before you keep them.
-Underswell runs AI agents on your own machine to do that work. It runs the tests itself, shows you the whole
-change, and waits for your decision.
+Starting something new, or working on a project you already have? Say what you want in your own words.
+Underswell puts AI agents to work on it, on your own computer. It runs the tests itself and shows you
+what changed and what proves it. You have the last word.
 
 ## One task, from words to commit
 
