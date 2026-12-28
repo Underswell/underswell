@@ -17,6 +17,9 @@ type upgradeRun struct {
 	j        *Journal
 	facts    map[string]string // what the steps found before the journal was open
 	served   bool              // the run goes on after its start: the application was in use meanwhile
+	reapply  bool              // the run goes on in or after its migration: an apply of an earlier run may live
+	pending  bool              // a refusal that leaves such an apply possibly working
+	before   string            // of a resumed health: the restart count and id before the wait
 	legacy   map[string]string // a rollback: the release it goes back to lists these language profile images by name (older layout)
 }
 

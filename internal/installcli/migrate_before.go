@@ -6,14 +6,9 @@ import (
 	"time"
 )
 
-// beforeMigration is M1: the dump of B1 there with its SHA-256, no session but the reader's own (up
-// to five reads a second apart: uw-migrate waits 5 s for a lock), an entry for every model assignment
-// key of this release again (nothing can store a revision now), and the rows and the current model
-// assignment, the facts of the read-backs.
-func (u *upgradeRun) beforeMigration() error {
-	if sum := u.volumeSum(u.known("dump")); u.known("dump") == "" || sum != u.known("dump-sha256") {
-		return fmt.Errorf("the dump %q is not there with its SHA-256: nothing was migrated", u.known("dump"))
-	}
+// noSessions waits until no session but the reader's own is connected, up to five reads a second
+// apart: a running application holds one, so does a uw-migrate that a killed run left.
+func (u *upgradeRun) noSessions() error {
 	for i := 1; ; i++ {
 		n, err := sqlInt(u.ctx, u.env, "count the sessions", sqlSessions)
 		if err != nil {
@@ -23,9 +18,19 @@ func (u *upgradeRun) beforeMigration() error {
 			break
 		}
 		if i == 5 {
-			return fmt.Errorf("%d sessions are connected to the database: nothing was migrated", n)
+			return fmt.Errorf("%d sessions are connected to the database: this run migrated nothing", n)
 		}
 		u.env.Sleep(time.Second)
+	}
+	return nil
+}
+
+// beforeMigration is M1: the dump held, the keys, then the facts of the read-backs.
+func (u *upgradeRun) beforeMigration() error {
+	if !u.dumpHeld() {
+		if err := u.backUp(); err != nil {
+			return err
+		}
 	}
 	if err := u.coveredKeys(); err != nil {
 		return err

@@ -9,11 +9,12 @@ import (
 const upgradesVolume = "uw-upgrades"
 
 // write pipes the output of from into the new file name of the upgrades volume: a one-shot container
-// with no network, umask 077 and noclobber, so a file that is there is never written over.
+// with no network, umask 077 and noclobber, so a file that is there is never written over. The file
+// reaches the disk before the journal names it.
 func (u *upgradeRun) write(from Cmd, name string) error {
 	dir := name[:strings.LastIndex(name, "/")]
 	to := docker("run", "--rm", "-i", "--network=none", "--volume="+upgradesVolume+":/u", "--entrypoint=sh", u.env.Images.App,
-		"-c", "umask 077 && mkdir -p /u/"+dir+" && set -C && cat > /u/"+name)
+		"-c", "umask 077 && mkdir -p /u/"+dir+" && set -C && cat > /u/"+name+" && sync /u/"+name)
 	a, b, err := u.env.Runner.Pipe(u.ctx, from, to)
 	if err != nil {
 		return err

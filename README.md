@@ -23,6 +23,16 @@ what changed and what proves it. You have the last word.
 
 A passed check means that those checks passed. It does not mean that the change has no defects. Read it.
 
+## Meet Bosun, coming next
+
+**You sleep. Bosun keeps the work moving.**
+
+Tell Bosun what you want, in your own words. It turns that into small tasks, starts one after the other, lands what
+is proved and can be undone, and asks you only about what is yours to decide. You change how it works by talking
+with it, not by filling in forms.
+
+Bosun is being built now, by Underswell itself, and comes in the next version. [Meet Bosun](docs/en/bosun.md).
+
 ## What you need
 
 - A computer with Linux on x86_64, or Windows 10 (22H2) or Windows 11 with WSL2, or a Mac with an Apple chip
@@ -90,6 +100,7 @@ work. Offering it to others as a hosted or managed service needs separate permis
 - [Install, upgrade and remove](docs/en/install.md)
 - [Windows (WSL2)](docs/en/windows.md)
 - [Mac with an Apple chip](docs/en/mac.md)
+- [Meet Bosun, coming next](docs/en/bosun.md)
 - [First steps with the console: two examples in Python](docs/en/first-steps-python.md)
 - [Write a task](docs/en/writing-a-task.md)
 - [Run the project on another machine](docs/en/prepare-a-machine.md)
