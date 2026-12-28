@@ -8,6 +8,9 @@
 Underswell pone a trabajar en ello a agentes de inteligencia artificial, en su propia computadora. Ejecuta él
 mismo las pruebas y le muestra qué cambió y qué lo demuestra. Usted tiene la última palabra.
 
+**Underswell se construye con Underswell.** Sus propios cambios pasan por las mismas tareas, pruebas y revisión
+que pasarán los de usted.
+
 ## Una tarea, desde las palabras hasta el commit
 
 1. Usted agrega la carpeta del proyecto. Un agente averigua cómo ponerlo a funcionar y Underswell repite esos
