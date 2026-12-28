@@ -162,7 +162,7 @@ func (r Repeated) notes() (told []string) {
 	if r.NewFiles != "" {
 		told = append(told, openimage.NewFilesNote)
 	}
-	for _, note := range []string{openimage.OneTestNote, openimage.CheckLostNote} {
+	for _, note := range []string{openimage.OneTestNote, openimage.CheckLostNote, openimage.PipeNote} {
 		if strings.HasPrefix(r.Unproved, note) {
 			told = append(told, note)
 		}

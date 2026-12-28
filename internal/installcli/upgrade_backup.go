@@ -18,7 +18,7 @@ func (u *upgradeRun) backUp() error {
 	if err := u.fact("backup-run", strconv.Itoa(k+1)); err != nil {
 		return err
 	}
-	if name := u.known("dump"); name == "" || u.volumeSum(name) != u.known("dump-sha256") {
+	if !u.dumpHeld() {
 		if err := u.dump(fmt.Sprintf("%s/database-%d.dump", u.id, k+1)); err != nil {
 			return err
 		}
@@ -27,6 +27,12 @@ func (u *upgradeRun) backUp() error {
 		return err
 	}
 	return u.copyRecords()
+}
+
+// dumpHeld says that the dump named in the journal is there with the SHA-256 recorded for it.
+func (u *upgradeRun) dumpHeld() bool {
+	sum := u.known("dump-sha256")
+	return sum != "" && u.volumeSum(u.known("dump")) == sum
 }
 
 // dump is B1: pg_dump in the database container piped into a one-shot container that writes the new

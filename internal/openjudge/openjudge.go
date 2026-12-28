@@ -4,6 +4,7 @@
 package openjudge
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -166,7 +167,7 @@ func (j *Judge) named(r *openresult.Result, refused bool) {
 	}
 }
 
-// noTest is the status of a test command that ended well and showed no test: not evidence of anything.
+// noTest is the status of a test command that ended well and showed none: not evidence of anything.
 const noTest = 127
 
 // test runs one test command. When the project names a report, the old reports go first, the tracked files aside:
@@ -234,12 +235,52 @@ func (j *Judge) setup(ctx context.Context, r *openresult.Result) bool {
 			return false
 		}
 	}
-	for _, o := range j.start(ctx) {
+	started := j.start(ctx)
+	// The run before the change does not build, the new file may not compile. A start may still need what build makes.
+	if len(build) == 0 && len(j.c.Build) > 0 && diedSoon(started) {
+		started = j.builtStart(ctx, started)
+	}
+	for _, o := range started {
 		if !add(o) {
 			return false
 		}
 	}
 	return true
+}
+
+func unwell(o openimage.Outcome) bool { return o.Exit != 0 }
+
+// diedSoon says that a start failed and that every failed one ended by itself in less than a minute. One that was
+// waited for in vain has no status of its own.
+func diedSoon(started []openimage.Outcome) bool {
+	late := func(o openimage.Outcome) bool { return unwell(o) && (o.Exit < 0 || o.Seconds >= 60) }
+	return slices.ContainsFunc(started, unwell) && !slices.ContainsFunc(started, late)
+}
+
+// builtStart ends what started, builds once and starts again. Where the build or that start fails, the first start
+// is what is told.
+func (j *Judge) builtStart(ctx context.Context, first []openimage.Outcome) (out []openimage.Outcome) {
+	j.stop()
+	asked := filepath.Join(j.Dirs.Project, j.Test.File)
+	laid, _ := os.ReadFile(asked)
+	for _, cmd := range j.c.Build {
+		o := j.d.Command(ctx, j.c, "build", cmd)
+		if unwell(o) {
+			return first
+		}
+		out = append(out, o)
+	}
+	if now, _ := os.ReadFile(asked); !bytes.Equal(now, laid) {
+		return first // the build rewrote what was asked for: that is not to be judged
+	}
+	for _, o := range first { // the status of the first start must not be read as that of the second
+		os.Remove(filepath.Join(j.Dirs.State, "log", o.Name+".exit"))
+	}
+	again := j.start(ctx)
+	if slices.ContainsFunc(again, unwell) {
+		return first
+	}
+	return append(out, again...)
 }
 
 // longest is how long a test command of the project may take and still run at every change.

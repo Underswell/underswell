@@ -50,7 +50,7 @@ func up(ctx context.Context, std IO, env Env) error {
 	upTrust(ctx, std, env)
 	if !registered {
 		fmt.Fprintln(std.Stdout, "ready: next, underswell enroll, then underswell project add [NAME] FOLDER")
-		upWizard(std, env)
+		upWizard(ctx, std, env)
 		return nil
 	}
 	// Read again under the lock: the active project may have changed meanwhile.

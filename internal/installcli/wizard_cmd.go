@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"strings"
 	"time"
 
 	"underswell/internal/wizard"
@@ -16,11 +17,17 @@ const codeLife = time.Hour
 const wizardHint = "next in a browser: underswell wizard prints a one-time setup link"
 
 // upWizard is up's end with no project: with a recorded console v2 it names the wizard. It never goes on into it: up
-// ends, so the installers and the guides' next commands, enroll and project add --open, find no lock held.
-func upWizard(std IO, env Env) {
-	if env.Images.Console != "" {
-		fmt.Fprintln(std.Stdout, wizardHint)
+// ends, so the installers and the guides' next commands, enroll and project add --open, find no lock held. An upgrade's
+// backup makes the wizard refuse (wizardFresh), so with one it is not named.
+func upWizard(ctx context.Context, std IO, env Env) {
+	if env.Images.Console == "" {
+		return
 	}
+	res, err := env.Runner.Run(ctx, docker("volume", "ls", "--quiet", "--filter=name=^"+upgradesVolume+"$"))
+	if err == nil && res.Exit == 0 && strings.TrimSpace(res.Stdout) == upgradesVolume {
+		return
+	}
+	fmt.Fprintln(std.Stdout, wizardHint)
 }
 
 // wizardCommand runs the web setup wizard until a project is registered. It reads nothing from stdin. The setup

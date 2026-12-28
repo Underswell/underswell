@@ -16,7 +16,7 @@ import (
 func (u *upgradeRun) stop(phase string, cause error) error {
 	n, err := readDBVersion(u.ctx, u.env)
 	found := err == nil && strconv.Itoa(n) == u.known("from-schema")
-	if found && slices.Index(upgradePhases, phase) < slices.Index(upgradePhases, "switched") {
+	if found && !u.pending && slices.Index(upgradePhases, phase) < slices.Index(upgradePhases, "switched") {
 		state, next := u.from.Version+" was started again", "underswell upgrade "+u.to.Version+" when the reason is fixed"
 		app, deliver := u.startAgain()
 		if app != nil {
@@ -32,6 +32,8 @@ func (u *upgradeRun) stop(phase string, cause error) error {
 	switch {
 	case err != nil:
 		return fmt.Errorf("STOP %s: %v; state: the database's version could not be read; next: underswell upgrade (resume) or underswell rollback", phase, cause)
+	case found && u.pending: // nothing starts under a migration
+		return fmt.Errorf("STOP %s: %v; state: a migration may still be ending, the database is at %d; next: underswell upgrade in a minute, or underswell rollback", phase, cause, n)
 	case found:
 		return fmt.Errorf("STOP %s: %v; state: the database is at %d, nothing was migrated; next: underswell rollback or underswell upgrade (resume)", phase, cause, n)
 	}

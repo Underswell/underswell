@@ -13,6 +13,15 @@ func (u *upgradeRun) reading(what string, c Cmd) (string, error) {
 	return strings.TrimSpace(res.Stdout), err
 }
 
+// restarts is the application's restart count and id, or empty when they cannot be read.
+func (u *upgradeRun) restarts() string {
+	got, err := u.reading("read the restarts", docker("inspect", "--format", "{{.RestartCount}} {{.Id}}", appContainer))
+	if err != nil {
+		return ""
+	}
+	return got
+}
+
 // serving is H1 to H4 and H6 of a registered project: each check that fails, by name.
 func (u *upgradeRun) serving(project Registration) []string {
 	var miss []string
@@ -20,7 +29,8 @@ func (u *upgradeRun) serving(project Registration) []string {
 	_, digest, _ := strings.Cut(u.env.Images.App, "@")
 	if got, err := u.reading("inspect the application", docker("inspect", "--format", "{{.State.Running}} {{.Image}} {{.RestartCount}}", appContainer)); err != nil {
 		miss = append(miss, "H1 "+err.Error())
-	} else if got != "true "+digest+" 0" {
+	} else if got != "true "+digest+" 0" && (!u.served || !strings.HasPrefix(got, "true "+digest+" ")) {
+		// An application that was in use may have restarted: the machine did.
 		miss = append(miss, "H1 the application is "+got)
 	}
 	text, _ := Compose(u.env.Images, u.env.Socket, &project)
@@ -48,10 +58,22 @@ func (u *upgradeRun) serving(project Registration) []string {
 	} else if heads != u.known("heads-sha256") && !u.served {
 		miss = append(miss, "H6 the project volume's refs are not the bundle's")
 	}
+	// Whatever the work landed since, the registered branch is there.
+	verify := u.volumeGit(project, "rev-parse", "--verify", "--quiet", project.Ref+"^{commit}")
+	if res, err := u.env.Runner.Run(u.ctx, verify); err != nil || res.Exit != 0 && res.Exit != 1 {
+		miss = append(miss, "H6 the branch cannot be read: "+lastLine(res.Stderr))
+	} else if res.Exit == 1 {
+		miss = append(miss, "H6 the branch "+strings.TrimPrefix(project.Ref, "refs/heads/")+" is not in the project volume")
+	}
 	if got, err := u.reading("inspect the delivery watch", docker("inspect", "--format", "{{.State.Running}}", deliverContainer)); err != nil {
 		miss = append(miss, "H6 "+err.Error())
 	} else if got != "true" {
 		miss = append(miss, "H6 the delivery watch is not running")
+	}
+	if u.served {
+		if now := u.restarts(); now == "" || now != u.before {
+			miss = append(miss, "H1 the application restarts: "+u.before+", then "+now)
+		}
 	}
 	return miss
 }

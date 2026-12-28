@@ -178,7 +178,7 @@ func (d Docker) Check(ctx context.Context, project, image string, l Limits, cut 
 	r.Steps = append(r.Steps, mark(d.app(ctx, container, c, l), older)...)
 	r.Steps = append(r.Steps, d.checks(ctx, container, c, l, r.Steps)...)
 	for _, cmd := range c.TestAll {
-		// A build tool that finds its last reports runs no test ("up to date"). This container is thrown away.
+		// A build tool that finds its last reports runs nothing ("up to date"). This container is thrown away.
 		if err = d.forgetReports(ctx, container, c.Report, nil); err != nil {
 			return r, "", err
 		}
@@ -221,9 +221,29 @@ func (d Docker) Check(ctx context.Context, project, image string, l Limits, cut 
 			}
 		}
 	}
+	if note := hidden(c); note != "" { // first, so that the agent is sent back for it
+		r.Unproved = strings.TrimSpace(fmt.Sprintln(note) + r.Unproved)
+	}
 	r.Image = image
 	digest, err = d.record(ctx, project, image, r)
 	return r, digest, err
+}
+
+// PipeNote begins the line on pipes that can hide a failure.
+const PipeNote = "a command with a pipe is not proved"
+
+// hidden is that line, or "". A quoted "|" counts too: what is asked is harmless.
+func hidden(c Commands) string {
+	var found []string
+	for _, cmd := range slices.Concat([]string{c.TestOne}, slices.Sorted(maps.Values(c.ByFile)), c.TestAll) {
+		if strings.Contains(strings.ReplaceAll(cmd, "||", ""), "|") && !strings.Contains(cmd, "pipefail") {
+			found = append(found, cmd)
+		}
+	}
+	if found == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s: its pipe can hide a failure, so begin the command with `set -o pipefail;`: %q", PipeNote, found)
 }
 
 // listed is how many failed names of the one run the report keeps.
@@ -232,7 +252,7 @@ const listed = 100
 // CheckLostNote begins the line on a check that passes only before the tests.
 const CheckLostNote = "a check fails after test_all"
 
-// OneTestNote begins the line on a test_one that the check did not prove.
+// OneTestNote begins the line on an example that the check did not prove.
 const OneTestNote = "test_one is not proved"
 
 // proveOne runs test_one once with the example of project.json and says what is missing, "" when it is proved.

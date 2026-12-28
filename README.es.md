@@ -25,6 +25,17 @@ que pasarán los de usted.
 Que las comprobaciones pasen solo quiere decir eso: que pasaron. No significa que el cambio no tenga errores.
 Léalo.
 
+## Conozca a Bosun, lo próximo que llega
+
+**Usted duerme. Bosun mantiene el trabajo en marcha.**
+
+Dígale a Bosun lo que quiere, con sus palabras. Él lo convierte en tareas pequeñas, las empieza una tras otra,
+incorpora lo que quedó demostrado y se puede deshacer, y le pregunta solo lo que le toca decidir a usted. Su manera
+de trabajar se cambia conversando con él, no llenando formularios.
+
+Bosun se está construyendo ahora mismo, con el propio Underswell, y llega en la próxima versión.
+[Conozca a Bosun](docs/es/bosun.md).
+
 ## Qué necesita
 
 - Una computadora con Linux de 64 bits (x86_64), o con Windows 10 (22H2) o Windows 11 y WSL2, o una Mac con chip
@@ -93,6 +104,7 @@ permiso aparte. Los términos exactos están en [LICENSE](LICENSE).
 - [Instalar, actualizar y quitar](docs/es/install.md)
 - [Windows (WSL2)](docs/es/windows.md)
 - [Mac con chip de Apple](docs/es/mac.md)
+- [Conozca a Bosun, lo próximo que llega](docs/es/bosun.md)
 - [Primeros pasos con la consola: dos ejemplos en Python](docs/es/first-steps-python.md)
 - [Escribir una tarea](docs/es/writing-a-task.md)
 - [Ejecutar el proyecto en otra máquina](docs/es/prepare-a-machine.md)

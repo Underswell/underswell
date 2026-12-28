@@ -40,9 +40,9 @@ func refuseProjectless(env Env) error {
 }
 
 // upgradeProjectless takes an installation with no registered project to this release: only the open mode's
-// projects and the sign-ins live on it, so the images, the command's link and "up" are the whole of it. The
-// database keeps its form; a release with another form is refused and needs a new installation.
-func upgradeProjectless(ctx context.Context, std IO, env Env, target string) error {
+// projects and the sign-ins live on it. A database of an older form is backed up and migrated first; a newer
+// one is refused.
+func upgradeProjectless(ctx context.Context, std IO, env Env, target string) (err error) {
 	if err := env.Images.Check(); err != nil {
 		return err
 	}
@@ -69,9 +69,20 @@ func upgradeProjectless(ctx context.Context, std IO, env Env, target string) err
 	if strings.TrimSpace(jobs.Stdout) != "" {
 		return errors.New("a project is being got running; wait for it or stop it, then upgrade: nothing was changed")
 	}
-	if err := checkSchema(ctx, env); err != nil {
-		return fmt.Errorf("%w; an installation with no registered project keeps its database's form: nothing was changed", err)
+	u := &upgradeRun{ctx: ctx, std: std, env: env, facts: map[string]string{}}
+	if u.n, err = readDBVersion(ctx, env); err != nil {
+		return err
 	}
+	if u.n > schema {
+		return fmt.Errorf("the database is at %d, which is newer than the %d of this release: nothing was changed; "+
+			"next: underswell upgrade to the release that migrated it, or to a newer one", u.n, schema)
+	}
+	linked := false
+	defer func() { // every cut up to the switch of the command: the same command goes on
+		if err != nil && !linked {
+			err = fmt.Errorf("%w; the sign-ins and the open projects are as before; next: underswell upgrade %s again", err, target)
+		}
+	}()
 	fmt.Fprintln(std.Stdout, "warning: there is no way back after this upgrade: this installation has no registered project, "+
 		"and underswell rollback of it is not supported")
 	for _, image := range env.Images.table() {
@@ -79,8 +90,10 @@ func upgradeProjectless(ctx context.Context, std IO, env Env, target string) err
 			return err
 		}
 	}
+	if err := u.projectlessForm(target); err != nil {
+		return err
+	}
 	// As the normal upgrade: the identity images of this release, with its bridge, are built and recorded.
-	u := &upgradeRun{ctx: ctx, std: std, env: env, facts: map[string]string{}}
 	if err := u.identities(); err != nil {
 		return err
 	}
@@ -96,6 +109,7 @@ func upgradeProjectless(ctx context.Context, std IO, env Env, target string) err
 	if err := switchLink(env.Link, filepath.Join(releaseDir(env, target), "underswell")); err != nil {
 		return err
 	}
+	linked = true
 	fmt.Fprintln(std.Stdout, "the command is now "+target)
 	if err := switchConsole(std, &env, target); err != nil {
 		return err

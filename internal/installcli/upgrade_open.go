@@ -44,7 +44,8 @@ func (u *upgradeRun) steps() []func() error {
 // run enters, runs and finishes every phase after the one done, then closes the journal.
 func (u *upgradeRun) run() error {
 	steps := u.steps()
-	u.served = slices.Index(upgradePhases, u.j.Done) >= slices.Index(upgradePhases, "started")
+	u.served = slices.Index(upgradePhases, u.j.Entered) >= slices.Index(upgradePhases, "started")
+	u.reapply = slices.Index(upgradePhases, u.j.Entered) >= slices.Index(upgradePhases, "migrated")
 	for i, phase := range upgradePhases {
 		if i <= slices.Index(upgradePhases, u.j.Done) {
 			continue
