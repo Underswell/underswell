@@ -1,0 +1,235 @@
+package openimage
+
+// What the user says while a job works on his project waits for that job's end. Each message is one empty
+// volume of the daemon that carries the words in a label: the command and the server both reach the daemon, it
+// outlives a restart of either and the job's container, two senders at once make two volumes, and no shell or
+// file has to hold the words. A volume of its own also marks the user's Stop.
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+const (
+	labelSay, labelWords, labelHold = "uw.open.say", "uw.open.words", "uw.open.hold"
+
+	// sayMax bounds what one job is given: the words are one variable of the job's environment.
+	sayMax = 64 << 10
+	// saidMax bounds the messages of one job: their IDs are one argument of the job's command.
+	saidMax = 100
+)
+
+// Command runs one docker command and gives its standard output.
+type Command func(ctx context.Context, args ...string) (string, error)
+
+// Message is what waits for the agent; job is the name of the project's job (JobName) in all of these.
+type Message struct{ ID, Words string }
+
+// KeepSaid keeps words until a job takes them.
+func KeepSaid(ctx context.Context, do Command, job, words string) (Message, error) {
+	tail := make([]byte, 4)
+	rand.Read(tail)
+	m := Message{fmt.Sprintf("%s.say.%020d-%x", job, time.Now().UnixNano(), tail), words}
+	_, err := do(ctx, "volume", "create", "--label="+labelSay+"="+job, "--label="+labelWords+"="+words, m.ID)
+	return m, err
+}
+
+// Waiting are the messages that no job has taken, oldest first.
+func Waiting(ctx context.Context, do Command, job string) (messages []Message, err error) {
+	for range 3 { // a job that starts between the two commands takes its messages away
+		var out string
+		if out, err = do(ctx, "volume", "ls", "--quiet", "--filter", "label="+labelSay+"="+job); err != nil {
+			return nil, unlisted(err)
+		}
+		names := strings.Fields(out)
+		if len(names) == 0 {
+			return nil, nil
+		}
+		slices.Sort(names)
+		if out, err = do(ctx, append([]string{"volume", "inspect", "--format", "{{json .}}"}, names...)...); err != nil {
+			continue
+		}
+		messages = nil
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			var v struct {
+				Name   string
+				Labels map[string]string
+			}
+			if err := json.Unmarshal([]byte(line), &v); err != nil {
+				return nil, fmt.Errorf("reading what waits for the agent: %w", err)
+			}
+			messages = append(messages, Message{v.Name, v.Labels[labelWords]})
+		}
+		slices.SortFunc(messages, func(a, b Message) int { return strings.Compare(a.ID, b.ID) })
+		return messages, nil
+	}
+	return nil, err
+}
+
+// unlisted is a list of the waiting messages that Docker did not give.
+func unlisted(err error) error {
+	return &Refused{Sentence: "Docker did not answer, so what waits for the agent could not be read; " + unchanged + ", try again", Cause: err}
+}
+
+// Drop removes messages.
+func Drop(ctx context.Context, do Command, messages ...Message) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	args := []string{"volume", "rm", "--force"}
+	for _, m := range messages {
+		args = append(args, m.ID)
+	}
+	_, err := do(ctx, args...)
+	return err
+}
+
+// Undo removes the messages of a request that err refused.
+func Undo(ctx context.Context, do Command, err error, messages ...Message) error {
+	return errors.Join(err, Drop(ctx, do, messages...))
+}
+
+// Unsure ends a failure that came after the volume of the user's words was made. A job may have read them before
+// they were removed, or they may still wait: neither is proved, and this one sentence says it.
+func Unsure(err error, project string) error {
+	if err == nil {
+		return nil
+	}
+	said := "it is not known whether the agent got what you said: look at the conversation on the page of " +
+		project + " in the console; sending it again may give it twice"
+	var no *Refused
+	if !errors.As(err, &no) {
+		return errors.Join(err, &Refused{Sentence: said})
+	}
+	before := strings.Replace(no.Sentence, "; "+unchanged, "", 1)
+	no.Sentence = strings.TrimSuffix(strings.TrimSuffix(before, ", try again"), ", then try again") + "; " + said
+	return err
+}
+
+// Join is the words of one job: the messages as far as they fit, saidMax at most, oldest first, each as a line of the user in the
+// conversation. taken are the messages that are in words.
+func Join(messages []Message) (words string, taken []Message) {
+	for _, m := range messages {
+		if len(taken) == saidMax || (words != "" && len(words)+len(m.Words) > sayMax) {
+			break
+		}
+		if words != "" {
+			words += "\nthe user: "
+		}
+		words, taken = words+m.Words, append(taken, m)
+	}
+	return words, taken
+}
+
+// saidFile names, in a project's image, the messages that its conversation holds.
+const saidFile = "/uw/said"
+
+// Tell writes into the container which messages its conversation now holds: the image made of it keeps that.
+func (d Docker) Tell(ctx context.Context, container string, ids []string) error {
+	_, err := d.run(ctx, nil, append([]string{"exec", "--user=0:0", container, "sh", "-c", `umask 0; printf '%s\n' "$@" >>` + saidFile, "sh"}, ids...)...)
+	return err
+}
+
+// Told are the IDs of the messages that the image holds.
+func Told(ctx context.Context, do Command, image string) ([]string, error) {
+	out, err := do(ctx, "run", "--rm", "--network=none", "--entrypoint=sh", image, "-c", "if [ -e "+saidFile+" ]; then cat "+saidFile+"; fi")
+	return strings.Fields(out), err
+}
+
+// Pending are the messages that the image, the project's newest, does not hold; those that it holds are removed.
+// One that could not be removed is left out all the same.
+func Pending(ctx context.Context, do Command, job, image string) ([]Message, error) {
+	waiting, err := Waiting(ctx, do, job)
+	if err != nil || len(waiting) == 0 {
+		return nil, err
+	}
+	told, err := Told(ctx, do, image)
+	if err != nil {
+		return nil, err
+	}
+	var held, rest []Message
+	for _, m := range waiting {
+		if slices.Contains(told, m.ID) {
+			held = append(held, m)
+		} else {
+			rest = append(rest, m)
+		}
+	}
+	Drop(ctx, do, held...) // tried again the next time
+	return rest, nil
+}
+
+// Given are the IDs of the messages that a job's command carries.
+func Given(cmd []string) []string {
+	for _, arg := range cmd {
+		if ids, ok := strings.CutPrefix(arg, "--open-said="); ok {
+			return strings.Split(ids, ",")
+		}
+	}
+	return nil
+}
+
+// Carried are the IDs of the messages that the job's container was given.
+func Carried(ctx context.Context, do Command, job string) ([]string, error) {
+	out, err := do(ctx, "inspect", "--type=container", "--format", "{{json .}}", job)
+	if err != nil || strings.TrimSpace(out) == "" {
+		return nil, err
+	}
+	var in struct{ Config struct{ Cmd []string } }
+	if err := json.Unmarshal([]byte(out), &in); err != nil {
+		return nil, err
+	}
+	return Given(in.Config.Cmd), nil
+}
+
+// News says whether a job started now would get a message that the earlier one, which was given given, did not:
+// only then does one start by itself.
+func News(messages []Message, given []string) bool {
+	_, taken := Join(messages)
+	return slices.ContainsFunc(taken, func(m Message) bool { return !slices.Contains(given, m.ID) })
+}
+
+// Hold records the user's Stop: what waits is then not started by itself, until Release, which every message and
+// every start that the user asks for does.
+func Hold(ctx context.Context, do Command, job string) error {
+	if _, err := holdThere(ctx, do, job); err != nil {
+		return err
+	}
+	_, err := do(ctx, "volume", "create", "--label="+labelHold+"="+job, job+".held")
+	return err
+}
+
+func Release(ctx context.Context, do Command, job string) error {
+	there, err := holdThere(ctx, do, job)
+	if err != nil || !there {
+		return err
+	}
+	_, err = do(ctx, "volume", "rm", "--force", job+".held")
+	return err
+}
+
+// holdThere says whether the volume of a Stop is there. Another's of that name is an error: it stays.
+func holdThere(ctx context.Context, do Command, job string) (bool, error) {
+	out, err := do(ctx, "volume", "ls", "--quiet", "--filter", "name="+job+".held")
+	if err != nil {
+		return false, unread("volume", job+".held", err)
+	}
+	if !slices.Contains(strings.Fields(out), job+".held") {
+		return false, nil
+	}
+	return true, Volume(ctx, do, job+".held", labelHold, job)
+}
+
+func Held(ctx context.Context, do Command, job string) (bool, error) {
+	out, err := do(ctx, "volume", "ls", "--quiet", "--filter", "label="+labelHold+"="+job)
+	if err != nil {
+		return false, unread("volume", job+".held", err)
+	}
+	return strings.TrimSpace(out) != "", nil
+}

@@ -1,0 +1,20 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="htmx-config" content="{{htmxConfig}}">
+<title>{{.}} - Underswell</title>
+<script src="/console/assets/htmx.min.js"></script>
+</head>
+{{end}}
+
+{{define "session"}}<body hx-headers="{{.Headers}}" hx-history="false">
+<div hx-post="/console/activity" hx-trigger="click from:body throttle:60s, keydown from:body throttle:60s" hx-swap="none"></div>
+<header>
+<p>Signed in as <strong>{{.Username}}</strong></p>
+<button type="button" hx-post="/console/sign-out" hx-swap="none">Sign out</button>
+</header>
+{{end}}
+
+{{define "message"}}<p>{{.}}</p>
+{{end}}

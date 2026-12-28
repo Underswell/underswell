@@ -1,0 +1,34 @@
+# The owner's toolchain policy of the dynamic sandbox. This is an owner file (products/owner-paths.txt): a change comes
+# only with a numbered decision of the owner. Rows are tab-separated, a # line is a comment; internal/toolchain's
+# ParsePolicy reads them, and internal/guards checks that this file parses and that no internal code holds a policy of
+# its own.
+#   revision R; pinned on|off; image ECOSYSTEM VERSIONS REPOSITORY TAG ({v} is the version); default ECOSYSTEM V;
+#   tool maven|gradle V; pin ECOSYSTEM V sha256:DIGEST; deny sha256:DIGEST.
+# Publishers: Docker Official Images and Microsoft's .NET images only; Python tags are slim (the full image's
+# /usr/bin/python3 is Debian's). Pinned mode is off: each tag is resolved to a digest once, at create time.
+# Revision 2 adds Node, Rust and Go, each version pinned to the registry digest proven by a re-pull by digest
+# (Rust 1.98 is 1.98.1, Go 1.27 is 1.27.3). .NET: SDK 8 cannot prepare a project under the preparation's limits
+# and is not listed; a dotnet-runtime image is ASP.NET's, which holds the .NET and the ASP.NET Core shared
+# frameworks an older target runs on.
+revision	2
+pinned	off
+image	jvm	17,21,25	docker.io/library/eclipse-temurin	{v}-jdk
+image	dotnet	9,10	mcr.microsoft.com/dotnet/sdk	{v}.0
+image	dotnet-runtime	8,9	mcr.microsoft.com/dotnet/aspnet	{v}.0
+image	python	3.12,3.13,3.14,3.15	docker.io/library/python	{v}-slim-bookworm
+image	node	20,22,24	docker.io/library/node	{v}-bookworm-slim
+image	rust	1.98	docker.io/library/rust	{v}-slim-bookworm
+image	go	1.27	docker.io/library/golang	{v}-bookworm
+default	jvm	21
+default	dotnet	10
+default	python	3.13
+default	node	24
+default	rust	1.98
+default	go	1.27
+tool	maven	3.10.2
+tool	gradle	9.9.3
+pin	node	20	sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+pin	node	22	sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+pin	node	24	sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+pin	rust	1.98	sha256:ff521445a372125ed4f76e1453a1f8098f2d05332d1601d30db1c1f62757e730
+pin	go	1.27	sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0

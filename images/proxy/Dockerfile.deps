@@ -1,0 +1,9 @@
+# The deps proxy of a dependency preparation (dynamic sandbox; design 4.2): the step 1 proxy image
+# (images/proxy/Dockerfile.step1) WITHOUT a baked allowlist. The engine generates one per preparation (internal/proxy
+# DepsAllowlist) and mounts it read-only at /uw-allow/allowlist; a guard test in internal/proxy compares this file
+# with Dockerfile.step1 instruction by instruction. UID 10003. Deny by default.
+FROM scratch
+COPY --chmod=0755 uw-proxy /uw-proxy
+USER 10003:10003
+ENTRYPOINT ["/uw-proxy"]
+# No allowlist is copied in: the deps proxy reads only the generated file mounted at run time.

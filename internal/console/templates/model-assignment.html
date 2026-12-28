@@ -1,0 +1,22 @@
+{{define "model-assignment"}}{{template "head" "Model assignment"}}{{template "session" .}}<main>
+<h1>Model assignment</h1>
+{{if .View.ID}}<p>Revision <strong>{{.View.ID}}</strong>, digest <code>{{.View.Digest}}</code>, stored <time>{{stamp .View.StoredAt}}</time>: {{.View.Reason}}</p>
+<table>
+<tr><th>Product</th><th>Role</th><th>Runtime</th><th>Model</th><th>Effort</th></tr>
+{{range .View.Entries}}<tr><td>{{.Product}}</td><td>{{.Role}}</td><td>{{.Runtime}}</td><td>{{.Model}}</td><td>{{.Effort}}</td></tr>
+{{end}}</table>
+{{else}}<p>No revision is stored: every attempt runs on the unit's model.</p>
+{{end}}<p>Keys:{{range .View.Keys}} {{.Product}}/{{.Role}}{{end}}</p>
+{{if .Owner}}<form method="post" action="/console/model-assignment/revisions" hx-post="/console/model-assignment/revisions" hx-target="#message" hx-swap="innerHTML">
+<input type="hidden" name="prev_id" value="{{.View.ID}}">
+{{range .Selects}}<p><label for="{{.Field}}">{{.Label}}</label>
+<select id="{{.Field}}" name="{{.Field}}">{{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></p>
+{{end}}<p><label for="reason">Reason (1 to 512 bytes)</label></p>
+<p><input type="text" id="reason" name="reason" required></p>
+<p><button type="submit">Store a new revision</button></p>
+</form>
+<div id="message" role="alert"></div>
+{{end}}</main>
+</body>
+</html>
+{{end}}

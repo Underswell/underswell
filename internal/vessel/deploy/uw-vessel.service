@@ -1,0 +1,23 @@
+# UW Vessel runner. systemctl stop uw-vessel is the administrator's kill: it ends the whole cgroup,
+# the runner and every process of its job.
+[Unit]
+Description=UW Vessel runner
+RequiresMountsFor=/mnt/data
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=uwvessel
+Group=uwvessel
+UMask=0077
+WorkingDirectory=/mnt/data/uw-vessel/state
+LoadCredentialEncrypted=runner-token:/etc/credstore.encrypted/uw-vessel-runner-token
+ExecStart=/opt/uw-vessel/current/uw-vessel run --config /etc/uw-vessel/runner-config.json
+KillMode=control-group
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

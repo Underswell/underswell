@@ -1,0 +1,18 @@
+<plist version='1.0'>
+  <dict>
+    <key>Label</key>
+    <string>org.underswell.vessel</string>
+    <key>UserName</key>
+    <string>uwvessel</string>
+    <key>GroupName</key>
+    <string>uwvessel</string>
+    <key>ProgramArguments</key>
+    <array>
+      <string>/usr/local/libexec/uw-vessel-start</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+  </dict>
+</plist>

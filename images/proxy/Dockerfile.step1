@@ -1,0 +1,8 @@
+# Egress proxy of step 1: one static Go binary and its allowlist, nothing else. UID 10003. Deny by
+# default: the allowlist is images/proxy/allowlist, which holds exactly the two hosts the owner
+# approved.
+FROM scratch
+COPY --chmod=0755 uw-proxy /uw-proxy
+COPY --chmod=0444 allowlist /allowlist
+USER 10003:10003
+ENTRYPOINT ["/uw-proxy"]

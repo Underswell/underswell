@@ -1,0 +1,9 @@
+# Egress proxy of the Codex identity: the step 1 proxy image (images/proxy/Dockerfile.step1)
+# with images/proxy/allowlist.codex as its allowlist. By the owner's condition to 55-11 only
+# the allowlist differs; a guard test in internal/proxy compares the two files instruction
+# by instruction. UID 10003. Deny by default.
+FROM scratch
+COPY --chmod=0755 uw-proxy /uw-proxy
+COPY --chmod=0444 allowlist.codex /allowlist
+USER 10003:10003
+ENTRYPOINT ["/uw-proxy"]

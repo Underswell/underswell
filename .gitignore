@@ -1,0 +1,14 @@
+# Built programs and release files
+/bin/
+/build/
+/dist/
+*.test
+*.out
+
+# Secrets and local settings: never commit them
+.env
+.env.*
+*.pem
+*.key
+.credentials.json
+auth.json

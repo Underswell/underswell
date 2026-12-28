@@ -1,0 +1,32 @@
+(version 1)
+;; Confinement profile v2: P0 profile e, the ERR rule and the last three rules. Parameters: WS workspace realpath,
+;; TC toolchain, CLT Command Line Tools, OUT and ERR the step's two log files. Nothing here allows the network, a
+;; Mach lookup or a write outside the workspace and the device nodes named below.
+(deny default)
+(allow process-fork)
+(allow process-exec (subpath (param "TC")) (subpath (param "CLT")) (literal "/usr/bin/xcrun") (literal "/usr/bin/ld"))
+(allow process-exec (subpath (param "WS")))
+(allow signal (target same-sandbox))
+(allow sysctl-read)
+(allow file-read* file-test-existence file-map-executable
+  (subpath "/System/Volumes/Preboot/Cryptexes/OS") (subpath "/System/Cryptexes/OS")
+  (subpath "/System/Library") (subpath "/System/iOSSupport") (subpath "/usr/lib") (subpath "/usr/bin")
+  (subpath "/private/var/select") (subpath (param "TC")) (subpath (param "CLT")))
+(allow file-read* file-test-existence
+  (literal "/") (literal "/System/Volumes") (literal "/System/Volumes/Preboot") (literal "/System/Volumes/Preboot/Cryptexes")
+  (literal "/System/Cryptexes") (subpath "/usr/share") (subpath "/private/var/db/timezone")
+  (literal "/private/etc/localtime") (literal "/private/var/db/xcode_select_link")
+  (literal "/dev/random") (literal "/dev/urandom"))
+(allow file-read-metadata file-test-existence
+  (literal "/etc") (literal "/tmp") (literal "/var") (literal "/private") (literal "/private/etc") (literal "/private/var")
+  (literal "/usr") (literal "/Library") (literal "/Library/Developer") (literal "/Library/Developer/Toolchains"))
+(allow file-read* file-test-existence file-write-data (literal "/dev/null") (literal "/dev/zero"))
+(allow file-read-data file-test-existence file-write-data (subpath "/dev/fd"))
+(allow file-read* file-test-existence file-write-data file-ioctl (literal "/dev/dtracehelper"))
+(allow file-read-metadata (literal (param "OUT")))
+(allow file-read-metadata (literal (param "ERR")))
+(allow file-read* file-test-existence file-map-executable file-write* (subpath (param "WS")))
+(allow process-exec file-read* (literal "/usr/local/libexec/uw-vessel-job"))
+(allow file-read* (literal "/usr/local/libexec/uw-vessel"))
+(allow process-exec (literal "/usr/bin/csrutil"))
+;; End of the profile.

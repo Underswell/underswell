@@ -1,0 +1,9 @@
+# Allowlist of the product egress proxy (uw-proxy). One exact host:port per line.
+# Deny by default: a host enters this file only after the owner approves it in
+# writing. A guard test (internal/proxy) fails if this file holds anything but
+# these two entries.
+#
+# Approved 2026-11-08: the model API.
+api.anthropic.com:443
+# OAuth token exchange, refresh and revocation.
+platform.claude.com:443

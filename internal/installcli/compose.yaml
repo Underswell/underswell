@@ -1,0 +1,160 @@
+# The composition of the simple installation: the forwarder owns the network namespace, the database and the application
+# share it. Rendered by internal/installcli: every name between two at signs is replaced, and the lines between an
+# app-begin and an app-end mark are kept only when a project is registered. The deliver service is uw-deliver's watch:
+# no network, the recipe's hardening, the project volume read-only, and the only mount of the registered folder; a
+# folder that is gone is refused by the daemon, never created. The deliver service is uw-deliver's watch: no network,
+# the recipe's hardening, the project volume read-only, and the only mount of the registered folder; a folder that is
+# gone is refused by the daemon, never created.
+name: uwinstall
+services:
+  net:
+    image: "@NET_IMAGE@"
+    command: ["0.0.0.0:7422", "127.0.0.1:@PORT@"]
+    ports: ["127.0.0.1:@PORT@:7422"]
+    restart: unless-stopped
+  db:
+    image: "@DB_IMAGE@"
+    command: ["-p", "5434"]
+    network_mode: "service:net"
+    environment:
+      POSTGRES_USER: underswell
+      POSTGRES_DB: underswell
+      POSTGRES_PASSWORD_FILE: /pgsecret/pg_password
+    volumes:
+      - "uw-pgdata:/var/lib/postgresql/data"
+      - "uw-pgsecret:/pgsecret:ro"
+    restart: unless-stopped
+    depends_on: [net]
+  # app-begin
+  deliver:
+    image: "@APP_IMAGE@"
+    entrypoint: ["uw-deliver"]
+    command: ["--watch", "--ref=@PROJECT_REF@"]
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges"]
+    init: true
+    pids_limit: 512
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 2.0
+    tmpfs: ["/tmp:rw,exec,nosuid,nodev,size=512m,mode=1777"]
+    labels: {uw.project: "@PROJECT@", uw.role: project-deliver-watch}
+    stop_grace_period: 60s
+    restart: unless-stopped
+    volumes:
+      - {type: volume, source: "@PROJECT_VOLUME@", target: /destination, read_only: true, volume: {nocopy: true}}
+      - {type: bind, source: "@FOLDER@", target: /folder, bind: {create_host_path: false}}
+  app:
+    image: "@APP_IMAGE@"
+    network_mode: "service:net"
+    stop_grace_period: 540s
+    restart: unless-stopped
+    depends_on: [net, db]
+    volumes:
+      - "@SOCKET@:/run/docker.sock"
+      - "uw-secrets:@SECRETS@:ro"
+      # The package sources' credential files: read-write here and in uw-auth's one-shot container only.
+      - "uw-source-secrets:@SOURCES@"
+      - "uw-machines:@MACHINES@"
+      - "uw-backups:@BACKUPS@"
+      # the placed console v2 bundle, read-only
+      # console-begin
+      - {type: bind, source: "@CONSOLE_DIR@", target: /srv/underswell/console, read_only: true, bind: {create_host_path: false}}
+      # console-end
+      # pins-begin (only with a recorded overlay; one host file, read-only)
+      - {type: bind, source: "@PINS_FILE@", target: "@PINS_TARGET@", read_only: true, bind: {create_host_path: false}}
+      # pins-end
+    command:
+      - underswell
+      - --landing-backup-dir=@BACKUPS@
+      - --listen=127.0.0.1:@PORT@
+      - --pg-host=127.0.0.1
+      - --pg-port=5434
+      - --pg-database=underswell
+      - --pg-engine-password-file=@SECRETS@/pg_engine_password
+      - --pg-ledger-password-file=@SECRETS@/pg_ledger_password
+      - --pg-reader-password-file=@SECRETS@/pg_reader_password
+      - --pg-auth-password-file=@SECRETS@/pg_auth_password
+      - --totp-key-file=@SECRETS@/totp_key
+      - --project=@PROJECT@
+      - --project-volume=@PROJECT_VOLUME@
+      - --project-ref=@PROJECT_REF@
+      - --project-base-commit=@PROJECT_COMMIT@
+      - --runtime=@RUNTIME@
+      - --model=@MODEL@
+      # The server's default image slot is the release's uw-core image by digest.
+      - --sandbox-image=@SANDBOX_IMAGE@
+      # limits-begin (only with a limits record)
+      - --sandbox-cpus=@L_CPUS@
+      - --sandbox-memory=@L_MEMORY@
+      - --sandbox-tmp-size=@L_TMP@
+      - --tool-timeout=@L_TOOL@
+      - --run-timeout=@L_RUN@
+      - --verify-timeout=@L_VERIFY@
+      - --max-turns=@L_TURNS@
+      # limits-end
+      - --identity-image=@IDENTITY_IMAGE@
+      - --proxy-image=@PROXY_IMAGE@
+      # The dynamic sandbox, the two images of the release table (a table without them is refused by Check).
+      - --core-image=@CORE_IMAGE@
+      - --deps-proxy-image=@DEPS_PROXY_IMAGE@
+      # Go tasks use the dynamic sandbox too (the server's --dynamic-go, off by default).
+      - --dynamic-go
+      # pins-begin (only with a recorded overlay)
+      - --toolchain-pins=@PINS_TARGET@
+      # pins-end
+      # open-begin
+      # only with an open project
+      - --open-project=@OPEN@
+      # open-end
+      # extra-begin
+      - --extra-runtime=@EXTRA_RUNTIME@
+      - --extra-identity-image=@EXTRA_IDENTITY@
+      - --extra-proxy-image=@EXTRA_PROXY@
+      # extra-end
+      # console-begin
+      - --console-bundle-dir=/srv/underswell/console
+      - --console-bundle-digest=@CONSOLE_DIGEST@
+      # console-end
+  # app-end
+  # wizard-begin (the web setup wizard, only while underswell wizard runs)
+  app:
+    image: "@APP_IMAGE@"
+    network_mode: "service:net"
+    stop_grace_period: 540s
+    restart: unless-stopped
+    depends_on: [net, db]
+    labels: {uw.role: wizard}
+    volumes:
+      - "uw-secrets:@SECRETS@:ro"
+      - {type: bind, source: "@CONSOLE_DIR@", target: /srv/underswell/console, read_only: true, bind: {create_host_path: false}}
+    command:
+      - underswell
+      - --wizard
+      - --listen=127.0.0.1:@PORT@
+      - --pg-host=127.0.0.1
+      - --pg-port=5434
+      - --pg-database=underswell
+      - --pg-auth-password-file=@SECRETS@/pg_auth_password
+      - --totp-key-file=@SECRETS@/totp_key
+      - --console-bundle-dir=/srv/underswell/console
+      - --console-bundle-digest=@CONSOLE_DIGEST@
+      # wizard-flags
+  # wizard-end
+volumes:
+  uw-pgdata: {external: true}
+  uw-pgsecret: {external: true}
+  # app-begin
+  uw-secrets: {external: true}
+  uw-source-secrets: {external: true}
+  uw-machines: {external: true}
+  uw-backups: {external: true}
+  "@PROJECT_VOLUME@": {external: true}
+  # app-end
+  # wizard-begin
+  uw-secrets: {external: true}
+  # wizard-end

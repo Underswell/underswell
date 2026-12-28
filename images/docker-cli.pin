@@ -1,0 +1,13 @@
+# The docker client of the application image of the simple installation (the engine in the
+# application reaches the account's rootless daemon through the mounted socket). It is Docker's
+# static build for linux/amd64, release 29.10.1, the release the installation was proven
+# against. The image takes only the client: not dockerd, containerd, runc, the proxy, the shim,
+# ctr or docker-init. The archive was fetched twice on 2026-12-05 in a test machine and had the
+# same SHA-256 both times; the vendor publishes no checksum for this archive, so that one
+# channel is the only one checked. scripts/fetch-docker-cli.sh fetches URL, checks
+# ARCHIVE_SHA256, takes MEMBER, checks SHA256 and refuses any other file.
+VERSION=29.10.1
+URL=https://download.docker.com/linux/static/stable/x86_64/docker-29.10.1.tgz
+ARCHIVE_SHA256=061642059fa7f2ed9b2f04a327a951cff4249585cf04b2661c2a6539197c9962
+MEMBER=docker/docker
+SHA256=f71558dcbb6c2e028fc5c7cf67270ef6fafd9cc865570b73700d405b2c2ebc02

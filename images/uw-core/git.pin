@@ -1,0 +1,8 @@
+# The static local-only git of the core image uw-core (spike change 1): git's release tarball
+# https://mirrors.edge.kernel.org/pub/software/scm/git/git-VERSION.tar.xz, built in the image's first stage.
+# scripts/build-images.sh passes VERSION and SHA256 to that build, which checks the tarball against SHA256 before it
+# unpacks it; the script refuses to build uw-core while SHA256 is not 64 lower-case hexadecimal digits. SHA256 is the
+# line of git-VERSION.tar.xz in kernel.org's signed list
+# https://mirrors.edge.kernel.org/pub/software/scm/git/sha256sums.asc, checked by hand before the release.
+VERSION=2.56.1
+SHA256=f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f

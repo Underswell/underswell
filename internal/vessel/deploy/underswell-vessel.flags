@@ -1,0 +1,4 @@
+# UW Vessel runner listener: the server flag that turns it on. Off by default (empty). The
+# workstation test stack gets it for C2; production only at go-live, through uw-release.sh's
+# handling of the production unit (an auth and isolation change, D15 (a)).
+--vessel-listen=127.0.0.1:7422

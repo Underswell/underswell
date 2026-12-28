@@ -1,0 +1,22 @@
+{{define "new-task"}}{{template "head" "New task"}}{{template "session" .}}<main>
+<h1>New task</h1>
+<p><a href="/console/planner">Planner switch</a></p>
+<form method="post" action="/console/tasks" hx-post="/console/tasks" hx-target="#message" hx-swap="innerHTML">
+<p><label for="instruction">Instruction</label></p>
+<p><textarea id="instruction" name="instruction" rows="8" cols="80" required></textarea></p>
+<p><label for="base_commit">Base commit (optional; empty = the configured base)</label></p>
+<p><input type="text" id="base_commit" name="base_commit"></p>
+<p><label for="product_input">Product input (JSON, optional)</label></p>
+<p><textarea id="product_input" name="product_input" rows="8" cols="80"></textarea></p>
+<p><button type="submit">Create the task</button></p>
+</form>
+<div id="message" role="alert"></div>
+{{with .Tasks}}<h2>Recent tasks</h2>
+<ul>
+{{range .}}<li><a href="/console/tasks/{{.TaskID}}/review">{{.TaskID}}</a> <strong>{{.DisplayState}}</strong>{{with .RebuiltAs}} -&gt; <a href="/console/tasks/{{.}}/review">{{.}}</a>{{end}}{{if eq .Landing "landed"}} <strong>landed</strong>{{else if eq .Landing "refused"}} <strong>Land refused</strong>{{end}} <time>{{.CreatedAt}}</time></li>
+{{end}}</ul>
+{{end}}
+</main>
+</body>
+</html>
+{{end}}

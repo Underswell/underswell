@@ -1,0 +1,1 @@
+restrict,port-forwarding,permitlisten="127.0.0.1:7422",command="/usr/sbin/nologin" ssh-ed25519 PUBLIC_KEY uw-vessel-tunnel

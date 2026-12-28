@@ -1,0 +1,58 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"time"
+
+	"underswell/internal/auth"
+	"underswell/internal/authweb"
+	"underswell/internal/storage"
+	"underswell/internal/webui"
+	"underswell/internal/wizard"
+)
+
+// wizardRoutes are the routes the wizard composition adds to the auth routes: the wizard's and the console v2 mount.
+func wizardRoutes(accounts wizard.Accounts, state *wizard.State, log *slog.Logger) []authweb.Route {
+	return append(wizard.Routes(accounts, state, log), webui.Route())
+}
+
+// runWizard is the server with no project: it listens on loopback, connects the uw_auth login only and serves the
+// sign-in routes, the wizard routes and the recorded console v2. It builds no engine, lander, sequencer or sandbox. A
+// console bundle that is refused stops it: without the console there is no wizard page.
+func runWizard(ctx context.Context, o Options, out io.Writer) error {
+	ln, err := authweb.Listen(o.Listen)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	log := slog.New(slog.NewTextHandler(out, nil))
+	bundle := consoleBundle(o, log)
+	if bundle == nil {
+		return errors.New("--wizard needs the console bundle, which is refused")
+	}
+	conn, err := o.conn(storage.RoleAuth, o.AuthPasswordFile)
+	if err != nil {
+		return err
+	}
+	pool, err := storage.Connect(ctx, conn, storage.SchemaName)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	svc, err := auth.New(auth.Config{Store: storage.NewAuthStore(pool), Key: auth.FileKey(o.TOTPKeyFile), Clock: time.Now})
+	if err != nil {
+		return err
+	}
+	webui.Use(bundle) // before serving
+	addr := ln.Addr().String()
+	state := wizard.NewState(o.WizardCodeSHA256, o.WizardCodeExpires, o.WizardRefusal, time.Now)
+	h, err := authweb.NewHandler(authweb.Config{Service: svc, AllowedHosts: []string{addr}, AllowedOrigins: []string{"http://" + addr},
+		Log: log, Routes: wizardRoutes(svc, state, log)})
+	if err != nil {
+		return err
+	}
+	return serve(ctx, ln, h, log)
+}

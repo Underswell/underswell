@@ -1,0 +1,21 @@
+{
+  "ConnID": "RUNNER_NAME",
+  "ServerURL": "http://127.0.0.1:7422",
+  "Name": "RUNNER_NAME",
+  "DataRoot": "/mnt/data/uw-vessel",
+  "Path": "/mnt/data/uw-vessel-toolchain/go1.27.3/bin:/usr/bin:/bin",
+  "Lang": "C.UTF-8",
+  "JobEnv": {},
+  "Tools": [
+    {"Name": "go", "VersionArgv": ["go", "version"]},
+    {"Name": "sort", "VersionArgv": ["sort", "--version"]},
+    {"Name": "sh", "VersionArgv": ["sh", "-c", "echo sh"]}
+  ],
+  "Mount": {"Path": "/mnt/data", "Source": "MOUNT_SOURCE", "FSType": "MOUNT_FSTYPE"},
+  "HeartbeatSeconds": 10,
+  "ClaimWaitSeconds": 25,
+  "ExpiryMarginSeconds": 3600,
+  "GraceSeconds": 10,
+  "BackoffCapSeconds": 30,
+  "Retain": 3
+}

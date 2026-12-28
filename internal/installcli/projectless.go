@@ -1,0 +1,105 @@
+package installcli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"underswell/internal/openimage"
+)
+
+// projectlessRefusal is what an installation with no registered project and no open one is told.
+const projectlessRefusal = "this installation has no registered project: an upgrade or rollback of it is not supported: " +
+	"nothing was changed; next: finish the setup wizard (underswell wizard) or underswell project add [NAME] FOLDER, or reinstall; " +
+	"if a project was registered, run with the XDG_STATE_HOME that project add ran with"
+
+// hasOpenImages says whether the daemon shows an open project; a daemon that does not answer shows none.
+func hasOpenImages(ctx context.Context, env Env) bool {
+	res, err := env.Runner.Run(ctx, docker(openimage.ListArgs("")...))
+	return err == nil && res.Exit == 0 && strings.TrimSpace(res.Stdout) != ""
+}
+
+// refuseProjectless refuses a check or a rollback of an installation with no registered project (limit
+// W-L1). A record that cannot be read refuses too.
+func refuseProjectless(env Env) error {
+	_, registered, err := LoadRegistration(env.StateDir)
+	if err != nil {
+		return err
+	}
+	if !registered {
+		if !hasEntry(openRecordDir(env)) {
+			return errors.New(projectlessRefusal)
+		}
+		return errors.New("this installation has no registered project: a check of an upgrade and a rollback of it are not supported: " +
+			"nothing was changed; next: finish the setup wizard (underswell wizard) or underswell project add [NAME] FOLDER, or reinstall; " +
+			"if a project was registered, run with the XDG_STATE_HOME that project add ran with")
+	}
+	return nil
+}
+
+// upgradeProjectless takes an installation with no registered project to this release: only the open mode's
+// projects and the sign-ins live on it, so the images, the command's link and "up" are the whole of it. The
+// database keeps its form; a release with another form is refused and needs a new installation.
+func upgradeProjectless(ctx context.Context, std IO, env Env, target string) error {
+	if err := env.Images.Check(); err != nil {
+		return err
+	}
+	unlock, err := holdWizardLock(env.StateDir, false)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	env.unlockWizard = unlock
+	env.locked = true // upgrade holds the lock
+	// No project is registered here, so an application that the daemon has is one this state folder does not know.
+	apps, err := must(ctx, env.Runner, "look for an application", docker("ps", "--all", "--quiet", "--filter=name=^/?"+appContainer+"$"))
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(apps.Stdout) != "" {
+		return errors.New("this daemon runs the application of a project that is not registered in this state folder: nothing was changed; " +
+			"next: run with the XDG_STATE_HOME that project add ran with")
+	}
+	jobs, err := must(ctx, env.Runner, "list the running jobs", docker("ps", "--quiet", "--filter=label=uw.role=open-job"))
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(jobs.Stdout) != "" {
+		return errors.New("a project is being got running; wait for it or stop it, then upgrade: nothing was changed")
+	}
+	if err := checkSchema(ctx, env); err != nil {
+		return fmt.Errorf("%w; an installation with no registered project keeps its database's form: nothing was changed", err)
+	}
+	fmt.Fprintln(std.Stdout, "warning: there is no way back after this upgrade: this installation has no registered project, "+
+		"and underswell rollback of it is not supported")
+	for _, image := range env.Images.table() {
+		if err := ensureImage(ctx, env, image); err != nil {
+			return err
+		}
+	}
+	// As the normal upgrade: the identity images of this release, with its bridge, are built and recorded.
+	u := &upgradeRun{ctx: ctx, std: std, env: env, facts: map[string]string{}}
+	if err := u.identities(); err != nil {
+		return err
+	}
+	if err := saveIdentities(env, u.facts); err != nil {
+		return err
+	}
+	if env.Images, err = withSessions(env.Images, env.StateDir); err != nil {
+		return err
+	}
+	if err := ensureImages(ctx, std, env); err != nil {
+		return err
+	}
+	if err := switchLink(env.Link, filepath.Join(releaseDir(env, target), "underswell")); err != nil {
+		return err
+	}
+	fmt.Fprintln(std.Stdout, "the command is now "+target)
+	if err := switchConsole(std, &env, target); err != nil {
+		return err
+	}
+	env.Terminal = nil // an upgrade never goes on into the setup wizard
+	return up(ctx, std, env)
+}

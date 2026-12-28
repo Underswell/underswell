@@ -1,0 +1,48 @@
+{{define "run-page"}}{{template "head" "Run"}}{{template "session" .}}<main>
+<h1>Run {{.Run.AttemptID}}</h1>
+<p>Task <code>{{.Task.ID}}</code> (<a href="/console/tasks/{{.Task.ID}}/review">review</a>)</p>
+<pre>{{.Task.Instruction}}</pre>
+{{template "run" .Run}}<p><a href="/console/tasks">New task</a></p>
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "run"}}{{if .Running}}<section id="run" hx-get="/console/runs/{{.AttemptID}}/fragment" hx-trigger="every 2s" hx-swap="outerHTML">
+<p>Status: <strong>running</strong></p>
+<p>Phase: {{.Phase}}</p>
+<p>Started: <time>{{stamp .StartedAt}}</time></p>
+</section>
+{{else}}<section id="run"{{if .Verifying}} hx-get="/console/runs/{{.AttemptID}}/fragment" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>
+<p>Status: <strong>{{.Status}}</strong></p>
+{{with .Reason}}<p>Reason: {{.}}</p>
+{{end}}<p>Final commit: <code>{{.FinalCommit}}</code></p>
+<p>Model: {{.Model}}</p>
+<p>Started: <time>{{stamp .StartedAt}}</time>; ended: <time>{{stamp .EndedAt}}</time>; settled: <time>{{stamp .SettledAt}}</time></p>
+{{with .Judgment}}<h2>Verdict</h2>
+<p>Verdict: <strong>{{.Outcome}}</strong> ({{.Product}}, step {{.Step}}), judged <time>{{stamp .JudgedAt}}</time></p>
+{{with .Reason}}<p>Reason: {{.}}</p>
+{{end}}<p>Re-run agrees: {{if .Agree}}{{deref .Agree}}{{else}}no re-run{{end}}</p>
+<p>Snapshot: <code>{{.SnapshotDigest}}</code>; evidence: <code>{{.EvidenceDigest}}</code></p>
+<pre>{{pretty .Gates}}</pre>
+{{else}}{{if .Verifying}}<p>Verdict: <strong>verifying</strong> (the attempt is settled; the verifier is judging it)</p>
+{{else}}<p>Verdict: not judged yet</p>
+{{end}}{{end}}<h2>Evidence</h2>
+<ol>
+{{range .Ledger}}<li>
+<p>{{.Sequence}}. <strong>{{.Kind}}</strong> on <code>{{.Subject}}</code></p>
+<p>Digest: <code>{{.Digest}}</code></p>
+<pre>{{pretty .Payload}}</pre>
+</li>
+{{end}}</ol>
+</section>
+{{end}}{{end}}
+
+{{define "run-unknown"}}{{template "head" "Unknown run"}}<body>
+<main>
+<p>{{.}}</p>
+<p><a href="/console/tasks">New task</a></p>
+</main>
+</body>
+</html>
+{{end}}

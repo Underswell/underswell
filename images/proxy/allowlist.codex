@@ -1,0 +1,13 @@
+# Allowlist of the Codex identity's egress proxy (uw-proxy:codex). One exact host:port
+# per line. Deny by default.
+#
+# Exactly these two hosts, with no subdomains and no wildcards. Provisional: the first
+# live run is deny-by-default with every attempt logged, and any other host fails the run
+# and goes to the owner. A guard test (internal/proxy) fails if this file holds anything
+# but these two entries.
+#
+# The model and the session (measured in B1 on the live code path, finding
+# docs/findings/2026-11-10-c9-codex-b1.md).
+chatgpt.com:443
+# Token refresh only (same measurement).
+auth.openai.com:443

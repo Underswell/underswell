@@ -1,0 +1,96 @@
+# Underswell
+
+[English](README.md) · [www.underswell.ai](https://www.underswell.ai)
+
+Usted tiene un proyecto, quiere hacerle cambios y quiere verlos comprobados antes de quedarse con ellos.
+Underswell pone agentes de inteligencia artificial a hacer ese trabajo en su propia máquina. Ejecuta él mismo
+las pruebas, le muestra el cambio completo y espera su decisión.
+
+## Una tarea, desde las palabras hasta el commit
+
+1. Usted agrega la carpeta del proyecto. Un agente averigua cómo ponerlo a funcionar y Underswell repite esos
+   pasos en un contenedor nuevo para comprobarlos.
+2. Usted escribe lo que quiere, con palabras comunes, y da el nombre de la prueba que debe demostrar que funciona.
+3. Un primer paso escribe esa prueba. Tiene que fallar con su proyecto tal como está.
+4. Los pasos siguientes hacen que pase y ordenan el código. Underswell ejecuta las pruebas, cada vez dos veces.
+   Si una prueba que antes funcionaba ahora falla, el cambio se detiene.
+5. Usted lee el cambio completo en el navegador. Lo aprueba o lo rechaza.
+6. Usted pulsa **Land**. El commit aprobado entra en su proyecto.
+
+Que las comprobaciones pasen solo quiere decir eso: que pasaron. No significa que el cambio no tenga errores.
+Léalo.
+
+## Qué necesita
+
+- Una computadora con Linux de 64 bits (x86_64), o con Windows 10 (22H2) o Windows 11 y WSL2, o una Mac con chip
+  de Apple (macOS 13 o posterior).
+- Docker. En Linux, Docker en modo sin root (en Windows y en la Mac lo deja listo el instalador).
+- Git.
+- 10 GiB libres en disco, o más si el proyecto es grande.
+- Una cuenta propia en Claude o ChatGPT, o una clave de OpenCode. Lo que consumen los agentes lo paga usted a su proveedor.
+
+## Instalación
+
+En Linux:
+
+    curl -fsSL https://github.com/Underswell/underswell/releases/latest/download/install.sh | sh
+
+En Windows, en una ventana normal de PowerShell:
+
+    irm https://github.com/Underswell/underswell/releases/latest/download/install-windows.ps1 | iex
+
+En una Mac, en Terminal:
+
+    curl -fsSL https://github.com/Underswell/underswell/releases/latest/download/install-mac.sh | sh
+
+Después (en una Mac, en una ventana nueva de Terminal y con el proyecto dentro de su carpeta personal):
+
+    underswell up
+    underswell enroll
+    underswell login claude
+    underswell project add --open mi-proyecto /ruta/de/mi-proyecto
+
+Para usar ChatGPT, escriba `login codex`; para usar OpenCode con su clave, `login opencode`. La consola web viene
+con la instalación y se abre en `http://127.0.0.1:7421/app/` cuando ya hay un proyecto.
+
+## Modo abierto
+
+`project add --open` toma su carpeta tal como está. No hay que elegir lenguaje ni escribir configuración.
+Antes de usarlo, tenga en cuenta:
+
+- Su código se envía al proveedor que haya conectado.
+- Se usan las claves y contraseñas que estén en los archivos del proyecto.
+- Los contenedores del proyecto no pueden llegar a los servidores externos que nombre su configuración. Con
+  `--real-services` sí llegan, y lo que un agente haga allí es real.
+- Si la carpeta no tiene un repositorio Git, Underswell crea uno con un primer commit.
+- Cuando el trabajo de un agente pasa, Underswell puede guardarlo en un commit en su repositorio, en la rama
+  que usted agregó.
+- Puede que el agente no logre hacer funcionar su proyecto. En ese caso le dice qué falló o le hace preguntas.
+
+## Lo que todavía no hace
+
+- No funciona directamente en Windows ni en macOS. En Windows funciona con WSL2 y en una Mac dentro de un Linux
+  propio. La Mac es nueva y se ha probado en una sola máquina. No se admiten las Mac con chip de Intel ni otras
+  computadoras ARM.
+- Solo hay un proyecto activo a la vez.
+- Las versiones no están firmadas. Las descargas se verifican por SHA-256 y las imágenes por su huella (digest).
+- Las copias de seguridad quedan en la misma máquina.
+- Después de actualizar solo se puede volver una versión atrás.
+
+## Licencia
+
+Underswell tiene el **código fuente disponible** (source available) bajo la Elastic License 2.0. Puede usarlo y
+adaptarlo para su propio trabajo. Para ofrecerlo a otros como servicio alojado o administrado se necesita un
+permiso aparte. Los términos exactos están en [LICENSE](LICENSE).
+
+## Guías
+
+- [Instalar, actualizar y quitar](docs/es/install.md)
+- [Windows (WSL2)](docs/es/windows.md)
+- [Mac con chip de Apple](docs/es/mac.md)
+- [Primeros pasos con la consola: dos ejemplos en Python](docs/es/first-steps-python.md)
+- [Escribir una tarea](docs/es/writing-a-task.md)
+- [Ejecutar el proyecto en otra máquina](docs/es/prepare-a-machine.md)
+- [Informar un problema](CONTRIBUTING.es.md)
+
+Contacto: hi@underswell.ai

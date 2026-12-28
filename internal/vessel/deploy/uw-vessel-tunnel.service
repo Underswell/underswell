@@ -1,0 +1,18 @@
+# UW Vessel tunnel: a user unit of the workstation's underswell account (linger on) in
+# ~/.config/systemd/user/. It forwards the runner machine's 127.0.0.1:7422 to the workstation's
+# 127.0.0.1:7422 (the runner listener); the workstation opens no port and runs no sshd. The key
+# ~/.ssh/uw-vessel-tunnel is dedicated; the runner machine's host key is pinned in its own known_hosts.
+# Before you install the unit, write the runner machine's address in place of RUNNER_HOST.
+[Unit]
+Description=UW Vessel reverse tunnel to the runner machine
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/ssh -F /dev/null -N -T -a -x -i %h/.ssh/uw-vessel-tunnel -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=%h/.ssh/uw-vessel-known_hosts -o ControlMaster=no -o ControlPath=none -o PermitLocalCommand=no -R 127.0.0.1:7422:127.0.0.1:7422 uwtunnel@RUNNER_HOST
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

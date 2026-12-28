@@ -1,0 +1,7 @@
+# PostgreSQL 16 of the simple installation (images by digest). It is the official image
+# docker.io/library/postgres, tag 16, as its index digest was on 2026-12-05 in a test
+# machine (docker buildx imagetools inspect postgres:16, and the id of the image the proofs
+# of the installation ran with). scripts/release-install.sh writes IMAGE into the host
+# command's table; the command pulls it by this digest and nothing else. A newer PostgreSQL
+# 16 is a new pin and a new release.
+IMAGE=docker.io/library/postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a

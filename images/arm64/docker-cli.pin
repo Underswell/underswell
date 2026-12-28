@@ -1,0 +1,8 @@
+# The arm64 docker client of the application image: Docker's static build for linux/aarch64,
+# the release pinned for Intel. Fetched twice on 2026-12-27 with the same SHA-256; the vendor
+# publishes no checksum for this archive: one channel only.
+VERSION=29.10.1
+URL=https://download.docker.com/linux/static/stable/aarch64/docker-29.10.1.tgz
+ARCHIVE_SHA256=a38c8a9ef6d17bce07499bfd3a3688542274769dc3b4f75c06ea2705fe65053e
+MEMBER=docker/docker
+SHA256=18ef622cfd90a2790d6eb391e5ec191fe02c80035902b8d14ef1a8e87a9eee7c

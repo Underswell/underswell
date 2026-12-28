@@ -1,0 +1,12 @@
+# The arm64 Codex CLI: the aarch64 musl build of the version pinned for Intel. Checked on
+# 2026-12-27 in both vendor channels, as ../codex.pin says.
+VERSION=0.174.0
+SHA256=33a9518a5c8a23bb9e6706f57dae81db0dd48c2f7defd024edb3e060411806f7
+GITHUB_URL=https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-aarch64-unknown-linux-musl.tar.gz
+GITHUB_ASSET=codex-aarch64-unknown-linux-musl.tar.gz
+GITHUB_ASSET_SHA256=0e9d1672dababe7ff0acdb78126d44faefaba7481805e7f1adad6f96e371275f
+GITHUB_MEMBER=codex-aarch64-unknown-linux-musl
+NPM_VERSION=0.174.0-linux-arm64
+NPM_URL=https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-linux-arm64.tgz
+NPM_INTEGRITY=sha512-CtIXduWiXm0+Nx1W2KAb0dtgs7WFm5acm8Je/eVqLbVqLIqmRCGZh9kMlGo66Uq+55SudhPpwjSTIeFBe/cmzw==
+NPM_MEMBER=package/vendor/aarch64-unknown-linux-musl/bin/codex

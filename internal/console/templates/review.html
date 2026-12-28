@@ -1,0 +1,45 @@
+{{define "review-page"}}{{template "head" "Review"}}{{template "session" .}}<main>
+{{with .Candidate}}<h1>Review of task {{.TaskID}}</h1>
+<p>State: <strong>{{.DisplayState}}</strong>{{with .RebuiltAs}} -&gt; <a href="/console/tasks/{{.}}/review">{{.}}</a>{{end}}</p>
+<p>{{$.Next}}</p>
+{{with .Refusals}}<h2>Why it cannot be approved</h2>
+<ul>
+{{range .}}<li>{{.}}</li>
+{{end}}</ul>
+{{end}}<p>Base commit: <code>{{.BaseCommit}}</code></p>
+{{with .Provenance}}<h2>Rebuild</h2>
+<p>A rebuild, try {{.Try}}, of task <a href="/console/tasks/{{.SourceTaskID}}/review">{{.SourceTaskID}}</a>: its candidate <code>{{.SourceFinalCommit}}</code>, made on <code>{{.OldBase}}</code>, replayed by no model onto the head <code>{{.NewBase}}</code>.</p>
+<p>Source decision: {{with .SourceDecision}}<strong>{{outcome .Action}}</strong> <code>{{.ID}}</code>{{else}}none{{end}}. No approval carries over: this candidate is approved by its own decision below, one action.</p>
+{{end}}
+{{if .Target.Ref}}<p>Target: <code>{{.Target.Repository}}</code> <code>{{.Target.Ref}}</code>, expected at <code>{{.BaseCommit}}</code></p>
+{{end}}{{with .Run}}<h2>Final attempt</h2>
+<p>Attempt <a href="/console/runs/{{.AttemptID}}">{{.AttemptID}}</a></p>
+{{template "run" .}}{{end}}{{with .Phases}}<h2>Phases</h2>
+<ul>
+{{range .}}<li>Phase {{.Ordinal}}: <a href="/console/runs/{{.AttemptID}}">{{.AttemptID}}</a>, status {{.Status}}, verdict {{.Verdict}}, final commit <code>{{.FinalCommit}}</code></li>
+{{end}}</ul>
+{{end}}{{with .Review}}<h2>Diff</h2>
+<p>Digest: <code>{{.DiffDigest}}</code></p>
+{{if .Complete}}{{if isText .Diff}}<pre>{{text .Diff}}</pre>
+{{else}}<p>The diff is not UTF-8; its base64:</p>
+<pre>{{base64 .Diff}}</pre>
+{{end}}{{else}}<p>The review is incomplete: {{.Reason}}</p>
+{{end}}{{end}}{{with .Decision}}<h2>Decision</h2>
+<p>Decision <code>{{.ID}}</code>: <strong>{{outcome .Action}}</strong> by <code>{{.AccountID}}</code> at <time>{{stamp .DecidedAt}}</time></p>
+{{with .Reason}}<p>Reason: {{.}}</p>
+{{end}}{{with $.Candidate.Landing}}{{if eq .Outcome "landed"}}<p>Landed: <code>{{.FinalCommit}}</code></p>
+{{else if eq .Outcome "refused"}}<p>Refused: {{.Reason}}</p>
+{{end}}{{end}}{{end}}{{end}}{{with .Land}}<p><button type="button" hx-post="{{.Path}}" hx-vals="{{.Vals}}" hx-target="#land-message" hx-swap="innerHTML" hx-disabled-elt="this">Land</button></p><div id="land-message" role="alert"></div>
+{{end}}{{if not .Candidate.RebuiltAs}}{{with .Candidate.Binding}}<h2>Decide</h2>
+{{template "decision-form" (formOf $.Decisions "approve" "Approve" .)}}{{template "decision-form" (formOf $.Decisions "reject" "Reject" .)}}<div id="message" role="alert"></div>
+{{end}}{{end}}</main>
+</body>
+</html>
+{{end}}
+
+{{define "decision-form"}}<form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-vals="{{.Vals}}" hx-target="#message" hx-swap="innerHTML">
+<p><label for="reason-{{.Action}}">Reason (optional)</label></p>
+<p><textarea id="reason-{{.Action}}" name="reason" rows="3" cols="80"></textarea></p>
+<p><button type="submit">{{.Label}}</button></p>
+</form>
+{{end}}

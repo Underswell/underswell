@@ -1,0 +1,20 @@
+{{define "planner"}}{{template "head" "Planner switch"}}{{template "session" .}}<main>
+<h1>Planner switch</h1>
+<p>The switch is <strong>{{.Switch.State}}</strong>.</p>
+<form method="post" action="/console/planner/switch" hx-post="/console/planner/switch" hx-target="#message" hx-swap="innerHTML">
+<input type="hidden" name="state" value="{{.Next}}">
+<input type="hidden" name="prev_id" value="{{.Switch.LatestID}}">
+<p><label for="reason">Reason (1 to 512 bytes)</label></p>
+<p><input type="text" id="reason" name="reason" required></p>
+<p><button type="submit">Turn it {{.Next}}</button></p>
+</form>
+<div id="message" role="alert"></div>
+{{with .Switch.Flips}}<h2>Last flips</h2>
+<ul>
+{{range .}}<li>{{.ID}} <strong>{{.State}}</strong> <time>{{stamp .FlippedAt}}</time> {{.Reason}}</li>
+{{end}}</ul>
+{{end}}
+</main>
+</body>
+</html>
+{{end}}

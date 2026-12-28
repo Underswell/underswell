@@ -1,0 +1,107 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"slices"
+
+	"underswell/internal/auth"
+	"underswell/internal/models"
+	"underswell/internal/storage"
+)
+
+// The model assignment. The POST stores a revision, for the first account's browser session only, checked
+// before anything is read; the GET reads the current revision and writes nothing.
+
+// AssignmentPath is the model assignment's route.
+const AssignmentPath = "/api/model-assignment"
+
+type assignmentReads interface {
+	CurrentAssignment(ctx context.Context) (storage.StoredAssignment, error)
+}
+
+type assignmentWrites interface {
+	Store(ctx context.Context, r storage.AssignmentRevision, keys []models.Key) error
+}
+
+type assignmentHandler struct {
+	*handler
+	reads    assignmentReads
+	writes   assignmentWrites
+	keys     []models.Key // the unit's product set's keys
+	runtimes []string     // the runtimes an entry may name (A6-D2 (a): the unit's one runtime)
+}
+
+// AssignmentRequest is a revision to store: the revision it replaces (0 for none), why, and its entries.
+type AssignmentRequest struct {
+	PrevID  int64
+	Reason  string
+	Entries []models.Entry
+}
+
+// authorize lets only the first account's browser session store a revision.
+func authorize(p auth.Principal) (int, string) {
+	if p.Via != auth.ViaSession || !p.First {
+		return http.StatusForbidden, "only the first account's browser session can store a model assignment"
+	}
+	return 0, ""
+}
+
+// parseRequest takes exactly prev_id, reason and entries; each entry decodes strictly.
+func parseRequest(raw map[string]json.RawMessage) (AssignmentRequest, error) {
+	var req AssignmentRequest
+	if len(raw) != 3 || raw["prev_id"] == nil || raw["reason"] == nil || raw["entries"] == nil {
+		return req, errors.New("the request needs exactly prev_id, reason and entries")
+	}
+	if err := json.Unmarshal(raw["prev_id"], &req.PrevID); err != nil {
+		return req, err
+	}
+	if err := json.Unmarshal(raw["reason"], &req.Reason); err != nil {
+		return req, err
+	}
+	d := json.NewDecoder(bytes.NewReader(raw["entries"]))
+	d.DisallowUnknownFields()
+	return req, d.Decode(&req.Entries)
+}
+
+// checkAssignment checks a revision against the current one before the write.
+func checkAssignment(req AssignmentRequest, cur storage.StoredAssignment, keys []models.Key, runtimes []string) (int, string) {
+	if len(req.Reason) < 1 || len(req.Reason) > 512 {
+		return http.StatusUnprocessableEntity, "reason must be 1 to 512 bytes"
+	}
+	if err := models.ValidateAssignment(req.Entries, keys); err != nil {
+		return http.StatusUnprocessableEntity, err.Error()
+	}
+	for _, e := range req.Entries {
+		if !slices.Contains(runtimes, e.Runtime) {
+			return http.StatusUnprocessableEntity, "runtime " + e.Runtime + " is not a runtime of this release"
+		}
+	}
+	if req.PrevID != cur.ID {
+		return http.StatusConflict, "the model assignment moved: read it again"
+	}
+	if models.Digest(req.Entries) == cur.Digest {
+		return http.StatusUnprocessableEntity, "the model assignment already has these entries"
+	}
+	return 0, ""
+}
+
+// assignmentJSON is the current revision (null for none), the keys and the runtimes.
+func assignmentJSON(cur storage.StoredAssignment, keys []models.Key, runtimes []string) map[string]any {
+	var current any
+	if cur.ID != 0 {
+		entries := make([]map[string]string, 0, len(cur.Entries))
+		for _, e := range cur.Entries {
+			entries = append(entries, map[string]string{"runtime": e.Runtime, "product": e.Product, "role": e.Role, "model": e.Model, "effort": e.Effort})
+		}
+		current = map[string]any{"id": cur.ID, "digest": cur.Digest, "reason": cur.Reason, "stored_at": stamp(cur.StoredAt), "entries": entries}
+	}
+	list := make([]map[string]string, 0, len(keys))
+	for _, k := range keys {
+		list = append(list, map[string]string{"product": k.Product, "role": k.Role})
+	}
+	return map[string]any{"current": current, "keys": list, "runtimes": runtimes}
+}

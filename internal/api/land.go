@@ -1,0 +1,102 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+
+	"underswell/internal/auth"
+	"underswell/internal/storage"
+)
+
+// The explicit land request, with the route and command of the table ("uw land <decision-id>" is
+// POST /api/decisions/{id}/land). The approval is the intent; this request is the separate,
+// explicit step. It goes through the same route table and guard as every route (the session with
+// POST, Origin and CSRF, or the minted bearer). The engine lands under its existing exclusion; this
+// package only asks it, through the narrow port below, and answers with the terminal result read
+// back through the settled read port.
+
+var (
+	// ErrNotApproved: the decision is a reject; nothing lands and nothing is settled.
+	ErrNotApproved = errors.New("the decision is not an approval: nothing lands")
+	// ErrLandingUnresolved: the outcome is unknown and nothing was settled; the next explicit request
+	// reads the target again.
+	ErrLandingUnresolved = errors.New("the landing is unresolved")
+	// ErrLandingNotConfigured: this server has no project to land on.
+	ErrLandingNotConfigured = errors.New("landing is not configured on this server")
+	// ErrLandingBackup: the backup the engine makes before a land writes failed; nothing was written
+	// or settled, and the decision can be landed again.
+	ErrLandingBackup = errors.New("the landing backup failed")
+)
+
+// Landings is the engine's land request: it lands one decision, or says why it settled nothing
+// (ErrNotApproved, ErrLandingUnresolved, ErrLandingNotConfigured, ErrLandingBackup, storage.ErrNoDecision,
+// storage.ErrAttemptOpen while another workflow holds the engine's one slot). accountID is the
+// requester's: the authenticated principal's account id, and nothing else of the principal.
+type Landings interface {
+	Land(ctx context.Context, decisionID, accountID string) error
+}
+
+// land serves POST /api/decisions/{id}/land. It takes no body.
+func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	id := r.PathValue("id")
+	if !uuid.MatchString(id) {
+		refuse(w, http.StatusNotFound, "unknown decision")
+		return
+	}
+	if body, err := io.ReadAll(r.Body); err != nil || len(body) != 0 {
+		refuse(w, http.StatusBadRequest, "a land request takes no body")
+		return
+	}
+	switch err := h.landings.Land(r.Context(), id, p.AccountID); {
+	case errors.Is(err, storage.ErrNoDecision):
+		refuse(w, http.StatusNotFound, "unknown decision")
+		return
+	case errors.Is(err, ErrNotApproved):
+		conflict(w, "not-approved", ErrNotApproved.Error())
+		return
+	case errors.Is(err, ErrLandingNotConfigured):
+		conflict(w, "landing-not-configured", ErrLandingNotConfigured.Error())
+		return
+	case errors.Is(err, ErrLandingBackup):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "outcome": "backup-failed", "code": "backup-failed"})
+		return
+	case errors.Is(err, ErrLandingUnresolved):
+		unresolvedLanding(w)
+		return
+	case errors.Is(err, ErrLandBusy): // another land holds Land's own exclusion (lanes B); no outcome field
+		conflict(w, "land-busy", ErrLandBusy.Error())
+		return
+	case errors.Is(err, storage.ErrAttemptOpen):
+		// Refused before anything is attempted, as create answers it; no outcome field, so it is never
+		// read as the unresolved landing above.
+		conflict(w, "attempt-open", "an attempt is already open")
+		return
+	case err != nil:
+		h.internal(w, "land", err)
+		return
+	}
+	res, err := h.settled.LandingResult(r.Context(), id)
+	switch {
+	case errors.Is(err, storage.ErrNoLandingResult):
+		unresolvedLanding(w) // nothing is shown as settled that the settled port cannot read
+	case err != nil:
+		h.internal(w, "read landing result", err)
+	default:
+		writeJSON(w, http.StatusOK, landingJSON(res))
+	}
+}
+
+func unresolvedLanding(w http.ResponseWriter) {
+	writeJSON(w, http.StatusConflict, map[string]string{"error": ErrLandingUnresolved.Error(), "outcome": "unresolved", "code": "landing-unresolved"})
+}
+
+// landingJSON is a settled landing result: "landed" or "refused".
+func landingJSON(r storage.StoredLandingResult) map[string]any {
+	return map[string]any{
+		"decision_id": r.DecisionID, "outcome": r.Outcome, "final_commit": r.FinalCommit, "expected_old": r.ExpectedOld,
+		"observed": r.Observed, "already_there": r.AlreadyThere, "reason": r.Reason, "settled_at": stamp(r.SettledAt),
+		"requested_by": orNull(r.RequestedBy), // migration 018: null is "not recorded"
+	}
+}

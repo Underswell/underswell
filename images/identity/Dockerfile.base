@@ -1,0 +1,16 @@
+# The identity base of the simple installation: what the identity images hold without a
+# vendor's command line. It is published; underswell login builds the claude or the codex
+# identity image from it on the person's machine, with the vendor's file downloaded at the
+# pinned version and checked against the pinned SHA-256. It is
+# images/identity/Dockerfile.step1 without Claude Code, with the directory of the codex
+# catalog and the program that strips it (it reads stdin and writes stdout, nothing else). No
+# vendor file, no repository, no git, no compiler, no credential. UID 10001, group 10100.
+#
+# Base: debian:12-slim, the digest of images/identity/Dockerfile.step1.
+FROM debian@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+RUN apt-get update && apt-get install -y --no-install-recommends tmux ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --chmod=0755 uw-bridge uw-codex-catalog /usr/local/bin/
+RUN install -d -m 0755 /etc/uw
+RUN groupadd -g 10100 uwsock && useradd -u 10001 -g 10100 -d /home/agent -s /usr/sbin/nologin agent && install -d -o 10001 -g 10100 -m 0700 /home/agent
+USER 10001:10100
+WORKDIR /home/agent

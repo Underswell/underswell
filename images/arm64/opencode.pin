@@ -1,0 +1,12 @@
+# The arm64 OpenCode CLI: the linux arm64 build (glibc) of the version pinned for Intel.
+# Checked on 2026-12-27 in both vendor channels, as ../opencode.pin says.
+VERSION=1.19.6
+SHA256=0dc19cfbfaa07fbde5a8b574aab2319e898e2215a138618d7a7bd41ae7dee567
+GITHUB_URL=https://github.com/anomalyco/opencode/releases/download/v1.19.6/opencode-linux-arm64.tar.gz
+GITHUB_ASSET=opencode-linux-arm64.tar.gz
+GITHUB_ASSET_SHA256=5b68c1f4c5e75b4134e664cc8f36d634d64208d4fcfe5bcf3b48bab699c2dbac
+GITHUB_MEMBER=opencode
+NPM_VERSION=1.19.6
+NPM_URL=https://registry.npmjs.org/opencode-linux-arm64/-/opencode-linux-arm64-1.19.6.tgz
+NPM_INTEGRITY=sha512-WnlZe6BgxKMeauniWrfiKNSq2tkz4FGwAdsBMeN5WPwsxURVu6Qm2eQuv1SvmJYGEmNKxyVfX3m1worvcP+c9Q==
+NPM_MEMBER=package/bin/opencode

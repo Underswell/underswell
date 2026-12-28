@@ -1,0 +1,17 @@
+# UW Vessel resolve, with uw-vessel.service stopped, in the service's account and credential. The
+# instance is confirm, accept-abandoned or server-lost.<connection>:
+#   systemctl start uw-vessel-resolve@confirm.service
+# It reads the service cgroup by absolute path and never kills; it refuses while the service runs.
+[Unit]
+Description=UW Vessel resolve (%i)
+RequiresMountsFor=/mnt/data
+
+[Service]
+Type=oneshot
+User=uwvessel
+Group=uwvessel
+UMask=0077
+WorkingDirectory=/mnt/data/uw-vessel/state
+LoadCredentialEncrypted=runner-token:/etc/credstore.encrypted/uw-vessel-runner-token
+ExecStart=/opt/uw-vessel/current/uw-vessel resolve --instance %i --config /etc/uw-vessel/runner-config.json
+KillMode=control-group

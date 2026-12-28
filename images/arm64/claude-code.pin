@@ -1,0 +1,5 @@
+# Claude Code of the arm64 identity image: linux-arm64 of the version pinned for Intel.
+# Checked on 2026-12-27 in two vendor channels: the signed release manifest (good signature)
+# and the binary of npm @anthropic-ai/claude-code-linux-arm64.
+VERSION=2.1.355
+SHA256=9122e782be1afe2477fc686d38ef821670a92d5a9ae1b7a24835bf924b4d9947
