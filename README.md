@@ -56,7 +56,10 @@ On a Mac, in Terminal:
 
     curl -fsSL https://github.com/Underswell/underswell/releases/latest/download/install-mac.sh | sh
 
-Then (on a Mac, in a new window of Terminal, with the project inside your home folder):
+**First time?** Follow [these six steps](docs/en/first-steps-python.md#start-here-six-steps), from nothing to your first task
+with an example project.
+
+If you have a project (on a Mac, in a new window of Terminal, with the project inside your home folder):
 
     underswell up
     underswell enroll
