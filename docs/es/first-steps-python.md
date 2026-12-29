@@ -9,6 +9,56 @@ Esta guía avanza de a un paso pequeño. No hace falta conocer Underswell.
 
 En los dos, usted pide un cambio, lo lee, lo aprueba y lo encuentra en su carpeta.
 
+## Empiece aquí: seis pasos
+
+Copie **un paso a la vez** y espere a que termine antes de copiar el siguiente.
+
+**1. Arrancar Underswell**
+
+    underswell up
+
+**2. Crear su cuenta.** Escriba una contraseña dos veces. No se ve mientras la escribe.
+
+    underswell enroll
+
+Su usuario es el nombre que sale en la línea `enroll: the first console account is ...`. Anótelo.
+
+**3. Conectar la inteligencia artificial.** Con una alcanza: `claude`, `codex` u `opencode`.
+
+    underswell login claude
+
+**4. Crear un proyecto pequeño para probar.** Copie todo junto:
+
+    mkdir -p ~/my-shop
+    cd ~/my-shop
+
+    cat > shop.py <<'EOF'
+    def total(prices):
+        return sum(prices)
+    EOF
+
+    cat > test_shop.py <<'EOF'
+    from shop import total
+
+
+    def test_total_adds_the_prices():
+        assert total([10, 20]) == 30
+    EOF
+
+    echo pytest > requirements.txt
+
+**5. Entregárselo a Underswell.** Tarda unos minutos. Si le pregunta algo,
+responda después del signo `>`. Cuando vea `registered:`, pulse Enter y ya salió.
+
+    underswell project add --open my-shop ~/my-shop
+
+**6. Abrir la consola en su navegador:** `http://127.0.0.1:7421/app/`
+
+Antes de este paso la dirección no abre. Es normal: la consola arranca con el primer proyecto.
+
+Ya está. Ahora pida su primer cambio: vaya a [A4](#a4-pedir-el-primer-cambio). Lo demás de esta guía explica cada paso con
+calma.
+
 ## La idea de fondo: primero la prueba
 
 Todos los cambios que esta guía pide con una tarea se hacen con **TDD**, desarrollo guiado por pruebas. La prueba se
@@ -35,15 +85,9 @@ pasos, y Underswell ejecuta las pruebas por su cuenta en cada uno.
 | Candidato | El cambio terminado, que espera su decisión. |
 | Land | Poner el cambio aprobado en su rama. Es un botón. |
 
-## Antes de empezar
+## Los proveedores
 
-Esto se hace una sola vez. La [guía de instalación](install.md) explica cada línea.
-
-    underswell up
-    underswell enroll
-    underswell login claude
-
-La última línea conecta el proveedor, que es quien pone la inteligencia artificial. Hay tres:
+El proveedor es quien pone la inteligencia artificial. Hay tres. La [guía de instalación](install.md) explica cada comando.
 
 | Comando | Qué necesita | Sirve para esta guía |
 |---|---|---|
@@ -61,8 +105,7 @@ La terminal se usa para agregar un proyecto. Lo demás se hace en el navegador.
 
 ## Abrir la consola
 
-La consola arranca con su primer proyecto. Si todavía no tiene ninguno, haga antes los pasos A1 y A2 del Ejemplo A y
-después vuelva aquí. Es la consola web, que viene con la instalación ([guía de instalación](install.md#4-la-consola-web)).
+Es la web que viene con la instalación ([guía de instalación](install.md#4-la-consola-web)). Arranca con su primer proyecto.
 
 1. Abra esta dirección en su navegador: `http://127.0.0.1:7421/app/`
 2. Elija su idioma, English o Español. Esta guía usa los nombres en español.
@@ -84,6 +127,8 @@ después vuelva aquí. Es la consola web, que viene con la instalación ([guía 
 Va a hacer una tienda muy pequeña: un archivo que suma precios. Después va a pedir un descuento.
 
 ## A1. Crear la carpeta
+
+Si siguió los seis pasos del principio, A1 y A2 ya están hechos: pase a [A3](#a3-verlo-en-la-consola).
 
 Copie estas líneas en una terminal:
 
@@ -174,11 +219,37 @@ minutos.
 | **En ejecución** | Los agentes están trabajando. |
 | **En verificación** | Underswell ejecuta las pruebas por su cuenta. |
 | **Pendiente de revisión** | Está lista. Ahora le toca a usted. |
-| **Fallida** | No pasó las comprobaciones. En su carpeta no cambió nada. Vea [Si algo sale mal](#si-algo-sale-mal). |
+| **Fallida** | No pasó las comprobaciones. En su carpeta no cambió nada. Vea [Si la tarea falla](#si-la-tarea-falla). |
 
 Mientras tanto se dan los tres pasos. En **Red**, `test_ten_percent_off` falla, porque la función todavía no existe. En
 **Green**, el agente escribe `total_with_discount` y la prueba pasa. En **Refactor**, ordena el código. Si la prueba
 nueva no falla en Red, la tarea se detiene: esa prueba no demostraría nada.
+
+### Si la tarea falla
+
+Puede pasar, y su carpeta sigue igual: una tarea que falla no cambia nada.
+
+1. Pulse **Tareas** y luego el nombre de la tarea. Arriba dice **Fallida**.
+2. Baje hasta **Flujo de trabajo**. Ahí está cada agente con su resultado. En el último que falló, pulse **Ver ejecución**.
+3. Lea el motivo, que sale junto al resultado, y búsquelo aquí. Los motivos aparecen en inglés:
+
+| El motivo dice | Qué pasó | Qué hacer |
+|---|---|---|
+| `the command for the new test ends with 0 without the change` | La prueba nueva ya pasaba antes del cambio. | Pida algo que hoy falte, o elija otro nombre de prueba. |
+| `the command for the new test ends with ...` | La prueba sigue fallando después del cambio. | Pida menos, o dé un ejemplo más claro con valores reales. |
+| `broken by the change` | Se rompieron pruebas que antes pasaban. | Diga en el pedido qué debe quedar igual. |
+| `Underswell could not run the test` | El proyecto no se pudo preparar. | Ejecute `underswell project open my-shop`, cuente al agente qué falló y espere a que termine. |
+| `no candidate` | El agente no terminó su trabajo. | Ejecute `underswell status`. Si su proveedor pide iniciar sesión otra vez, hágalo. |
+
+4. Vuelva a la tarea y pulse **Crear una tarea corregida**, arriba a la derecha. El formulario se abre con su pedido anterior. Cambie lo que
+   haga falta y créela.
+
+¿Falla otra vez? Haga el pedido más pequeño: una sola función y un solo ejemplo. Si aun así no sale,
+[infórmelo](../../CONTRIBUTING.es.md) con el motivo de esa ejecución y lo que muestran `underswell version` y
+`underswell status`. Quite antes contraseñas y claves.
+
+**¿La lista de Tareas está vacía?** Entonces no falló una tarea, sino el paso A2. Ejecute `underswell project open my-shop`,
+conteste al agente y espere la línea `registered:`.
 
 ## A6. Leer el cambio
 
@@ -418,7 +489,7 @@ cambia su carpeta.
 | El proyecto dice **No funciona** | Ábralo en **Proyectos** y lea la conversación. Dígale al agente qué falta. |
 | El proyecto dice **Te pregunta** | Ábralo y responda la pregunta. |
 | No aparece la línea `registered:` | Ejecute `underswell project open my-shop` con el nombre de su proyecto y lea lo que dice. |
-| La tarea dice **Fallida** | Ábrala y lea **Causas registradas**. Pulse **Crear una tarea corregida** y escriba un pedido más pequeño o más claro. |
+| La tarea dice **Fallida** | Vea [Si la tarea falla](#si-la-tarea-falla). |
 | La prueba nueva ya pasaba antes del cambio | La función ya existía, o el nombre es el de una prueba vieja. Elija un nombre nuevo. |
 | **Underswell está ocupado con otro trabajo** | Hay otra tarea en marcha. Su borrador sigue ahí. Inténtelo más tarde. |
 | **La rama del proyecto cambió** | Pulse **Usar la base más reciente**. Si usted hizo commits, ejecute antes `underswell project sync`. |

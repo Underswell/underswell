@@ -9,6 +9,56 @@ This guide goes one small step at a time. You need no experience with Underswell
 
 In both you ask for a change, read it, approve it, and find it in your folder.
 
+## Start here: six steps
+
+Copy **one step at a time**, and wait until it ends before you copy the next one.
+
+**1. Start Underswell**
+
+    underswell up
+
+**2. Make your account.** Type a password twice. You do not see it while you type.
+
+    underswell enroll
+
+Your username is the name in the line `enroll: the first console account is ...`. Write it down.
+
+**3. Connect the AI.** One is enough: `claude`, `codex` or `opencode`.
+
+    underswell login claude
+
+**4. Make a small project to try it.** Copy all of it at once:
+
+    mkdir -p ~/my-shop
+    cd ~/my-shop
+
+    cat > shop.py <<'EOF'
+    def total(prices):
+        return sum(prices)
+    EOF
+
+    cat > test_shop.py <<'EOF'
+    from shop import total
+
+
+    def test_total_adds_the_prices():
+        assert total([10, 20]) == 30
+    EOF
+
+    echo pytest > requirements.txt
+
+**5. Give it to Underswell.** It takes a few minutes. If it asks you something,
+answer after the `>` sign. When you see `registered:`, press Enter and you are out.
+
+    underswell project add --open my-shop ~/my-shop
+
+**6. Open the console in your browser:** `http://127.0.0.1:7421/app/`
+
+Before this step the address does not open. That is normal: the console starts with the first project.
+
+That is all. Now ask for your first change: go to [A4](#a4-ask-for-the-first-change). The rest of this guide explains each
+step slowly.
+
 ## The idea behind it: the test goes first
 
 Every change in this guide that you ask for as a task is done with **TDD**, test-driven development. The test is written
@@ -35,15 +85,9 @@ steps, and Underswell runs the tests itself in each one.
 | Candidate | The finished change, waiting for your decision. |
 | Land | Put the approved change on your branch. It is a button. |
 
-## Before you start
+## The providers
 
-Do this once. The [install guide](install.md) explains each line.
-
-    underswell up
-    underswell enroll
-    underswell login claude
-
-The last line connects the provider, which is who runs the AI. There are three:
+The provider is who runs the AI. There are three. The [install guide](install.md) explains each command.
 
 | Command | What you need | Works with this guide |
 |---|---|---|
@@ -61,8 +105,7 @@ You use the terminal to add a project. You do the rest in the browser.
 
 ## Open the console
 
-The console starts with your first project. If you have none yet, do steps A1 and A2 of Example A first and then come
-back here. It is the web console, which comes with the installation ([install guide](install.md#4-the-web-console)).
+It is the web page that comes with the installation ([install guide](install.md#4-the-web-console)). It starts with your first project.
 
 1. Open this address in your browser: `http://127.0.0.1:7421/app/`
 2. Choose your language, English or Español. This guide uses the English names.
@@ -84,6 +127,8 @@ back here. It is the web console, which comes with the installation ([install gu
 You will make a very small shop: a file that adds prices. Then you will ask for a discount.
 
 ## A1. Make the folder
+
+If you followed the six steps at the start, A1 and A2 are done: go to [A3](#a3-see-it-in-the-console).
 
 Copy these lines into a terminal:
 
@@ -174,11 +219,37 @@ minutes.
 | **Running** | The agents are working. |
 | **Verifying** | Underswell runs the tests by itself. |
 | **Needs review** | It is ready. It is your turn. |
-| **Failed** | It did not pass the checks. Nothing changed in your folder. See [If something goes wrong](#if-something-goes-wrong). |
+| **Failed** | It did not pass the checks. Nothing changed in your folder. See [If the task fails](#if-the-task-fails). |
 
 Meanwhile the three steps happen. In **Red**, `test_ten_percent_off` fails, because the function is not there yet. In
 **Green**, the agent writes `total_with_discount` and the test passes. In **Refactor**, it tidies the code. If the
 new test does not fail in Red, the task stops: that test would prove nothing.
+
+### If the task fails
+
+It can happen, and your folder is as it was: a task that fails changes nothing.
+
+1. Press **Tasks**, then the name of the task. At the top it says **Failed**.
+2. Go down to **Workflow**. Each agent is there with its result. On the last one that failed, press **View run**.
+3. Read the reason, beside the result, and look for it here:
+
+| The reason says | What happened | What to do |
+|---|---|---|
+| `the command for the new test ends with 0 without the change` | The new test already passed before the change. | Ask for something that is missing today, or choose another test name. |
+| `the command for the new test ends with ...` | The test still fails after the change. | Ask for less, or give a clearer example with real values. |
+| `broken by the change` | Tests that passed before are broken. | Say in the request what must stay as it is. |
+| `Underswell could not run the test` | The project could not be prepared. | Run `underswell project open my-shop`, tell the agent what failed and wait until it ends. |
+| `no candidate` | The agent did not finish its work. | Run `underswell status`. If your provider asks you to sign in again, do it. |
+
+4. Go back to the task and press **Create a corrected task**, at the top on the right. The form opens with your former request. Change what is
+   needed and create it.
+
+Does it fail again? Make the request smaller: one function and one example. If it still does not work,
+[report it](../../CONTRIBUTING.md) with the reason of that run and what `underswell version` and
+`underswell status` show. Remove passwords and keys first.
+
+**Is the list of tasks empty?** Then no task failed: step A2 did. Run `underswell project open my-shop`, answer the agent and
+wait for the line `registered:`.
 
 ## A6. Read the change
 
@@ -415,7 +486,7 @@ change your folder.
 | The project says **Does not run** | Open it in **Projects** and read the conversation. Tell the agent what is missing. |
 | The project says **Asks you** | Open it and answer the question. |
 | There is no line `registered:` | Run `underswell project open my-shop` with the name of your project, and read what it says. |
-| The task says **Failed** | Open it and read **Recorded causes**. Press **Create a corrected task** and write the request smaller or clearer. |
+| The task says **Failed** | See [If the task fails](#if-the-task-fails). |
 | The new test passed before the change | The function was already there, or the name is of an old test. Choose a new name. |
 | **Underswell is busy with other work** | Another task is running. Your draft stays there. Try again later. |
 | **The project branch changed** | Press **Use the latest base**. If you made commits, run `underswell project sync` first. |
