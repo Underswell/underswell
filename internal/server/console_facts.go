@@ -1,6 +1,7 @@
 package server
 
 import (
+	"time"
 	"underswell/internal/api"
 	"underswell/internal/engine"
 	"underswell/internal/product"
@@ -23,13 +24,17 @@ type ConsoleFacts struct {
 	OpenProjects api.OpenProjects
 	// Machines is what the machines' routes act on; optional.
 	Machines api.Machines
+	// LookedAt is the time of Bosun's last look; optional.
+	LookedAt func() (time.Time, bool)
+	Bosun    *bosun // nil: no Bosun; the message route then says that it is not ready
 }
 
 // installation is the API's view of f for a project whose target ref is ref; its image check is the create's own.
 func (f ConsoleFacts) installation(ref string) api.Installation {
 	return api.Installation{TargetRef: ref, Slots: f.Slots, Products: f.Products,
 		Runnable:    func(p product.Product) error { return engine.TaskImageRefusal(f.Dynamic, p, f.SandboxImage) },
-		PlanEntries: planEntries} // The lanes as the sequencer reads them
+		PlanEntries: planEntries, // The lanes as the sequencer reads them
+		LookedAt:    f.LookedAt}
 }
 
 // planEntries is the sequencer's own decoder of a plan (sequencer.Source): each entry's label, the plan's lane and the

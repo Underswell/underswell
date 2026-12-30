@@ -57,7 +57,7 @@ func (h *handler) runTask(w http.ResponseWriter, r *http.Request, p auth.Princip
 	case errors.Is(err, ErrNotRunnable):
 		refuse(w, http.StatusConflict, "the task has no step to start")
 	case errors.Is(err, storage.ErrTaskDecided):
-		refuse(w, http.StatusConflict, "the task has an owner decision")
+		refuse(w, http.StatusConflict, "the task has a decision")
 	case err != nil:
 		h.internal(w, "run task", err)
 	default:

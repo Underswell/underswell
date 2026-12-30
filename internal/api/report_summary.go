@@ -50,7 +50,8 @@ func summaryJSON(evs map[string][]reportEvent) map[string]any {
 		r := countBy(nil, outcomeOf, "direct", "delegated", "not-recorded")
 		for _, e := range evs[MetricDecisions] {
 			if e.Outcome == action {
-				r[e.Route] = r[e.Route].(int) + 1
+				n, _ := r[e.Route].(int) // "policy" is counted only where there is one
+				r[e.Route] = n + 1
 			}
 		}
 		delete(r, "total")

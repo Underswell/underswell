@@ -22,15 +22,22 @@ not need to know Linux: one line installs it, and you use it from Terminal and f
 
 If something stops, read the last lines, and paste the same line again.
 
-## 2. Your account and your provider
+## 2. Your password and your provider
 
 Open a new window of Terminal:
 
-    underswell enroll
+    underswell up
+
+Open in your browser the address that it shows last and choose your password. The user name is `underswell`. That
+address works once, for one hour: `underswell up` gives a new one. The page then shows the steps that are left and
+their commands. If you prefer the terminal, `underswell enroll` makes the account.
+
+Connect your provider:
+
     underswell login claude
 
-`enroll` asks for a new password; nothing appears while you type. `login` shows an address: open it in your
-browser and follow the steps. For ChatGPT write `underswell login codex`; for OpenCode, `underswell login opencode`.
+`login` shows an address: open it in your browser and follow the steps. For ChatGPT write `underswell login codex`;
+for OpenCode, `underswell login opencode`.
 
 ## 3. Your project
 
@@ -46,11 +53,12 @@ one on another disk, share it first (the machine restarts):
 ## 4. The console
 
 Open the address that the installer printed last, usually http://127.0.0.1:7421/app/ (it ends in
-`/console/sign-in` when the release brought no console). The console opens once you have added your first
-project. The user name is `underswell`, with the password of step 2.
+`/console/sign-in` when the release brought no console). The user name is `underswell`, with the password of step 2.
 
 ## Good to know
 
+- To upgrade, run the line of step 1 again. It places the newer release beside yours and, at the end, says what
+  to type: `underswell upgrade VERSION`.
 - After a restart, sign in and wait about two minutes: Underswell comes back by itself.
 - On the Mac's usual disk `Case.txt` and `case.txt` are one file: a project that has both shows only one.
 

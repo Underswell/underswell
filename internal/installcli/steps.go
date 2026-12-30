@@ -52,6 +52,7 @@ func readyCmd() Cmd {
 func composeCmd(text string, args ...string) Cmd {
 	c := docker(append([]string{"compose", "-f", "-"}, args...)...)
 	c.Stdin = text
-	c.Env = []string{"COMPOSE_PROJECT_NAME=uwinstall", "COMPOSE_DISABLE_ENV_FILE=1"} // a .env of the folder it runs in would name another
+	c.Env = []string{"COMPOSE_PROJECT_NAME=uwinstall", "COMPOSE_DISABLE_ENV_FILE=1", // a .env of the folder it runs in would name another
+		"COMPOSE_REMOVE_ORPHANS=0"} // a composition without the page must not remove it: its key is read from it
 	return c
 }

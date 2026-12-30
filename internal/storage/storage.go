@@ -40,7 +40,7 @@ var poolPolicy = map[string]string{
 var (
 	ErrAttemptOpen   = errors.New("an attempt is already open")
 	ErrTaskNotFound  = errors.New("task not found")
-	ErrTaskDecided   = errors.New("the task has an owner decision: it never runs again")
+	ErrTaskDecided   = errors.New("the task has a decision: it never runs again")
 	ErrEngineRunning = errors.New("another engine holds the engine lock")
 	ErrNotSettled    = errors.New("attempt is not settled")
 	ErrAttemptClosed = errors.New("attempt is closed: its evidence set is settled")

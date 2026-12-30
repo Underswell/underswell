@@ -331,7 +331,8 @@ func (d Docker) Recover(ctx context.Context, container, project string, agents .
 	if err := d.Halt(ctx, id); err != nil {
 		return "", fmt.Errorf("the container %s of an earlier job holds work that no image has: %w; it stays as it is", container, err)
 	}
-	image, err := d.commit(ctx, id, project, "")
+	// Nobody took its question: an answer that its container carries from an earlier image is not this one's.
+	image, err := d.commit(ctx, id, project, "", AsksChange(""))
 	if err != nil {
 		return "", fmt.Errorf("the container %s of an earlier job holds work that no image has, and it could not be kept: %w; it stays as it is: free what the error names, then: underswell project open %s (to give that work up: docker rm --force %s)",
 			container, err, project, container)
@@ -420,6 +421,7 @@ type Image struct {
 	System                     string // see LabelSystem
 	Machine                    string // see LabelMachine
 	Same                       string // see LabelSame
+	Asks                       string // see LabelAsks
 }
 
 // ListArgs are the docker arguments that list the ids of the project images, of every project when project is "".
@@ -433,7 +435,7 @@ func ListArgs(project string) []string {
 
 // InspectArgs are the docker arguments whose output ParseImages reads.
 func InspectArgs(ids []string) []string {
-	return append([]string{"image", "inspect", "--format", `{{.Id}} {{index .Config.Labels "` + LabelProject + `"}} {{index .Config.Labels "` + LabelTime + `"}} real={{with index .Config.Labels "` + LabelReal + `"}}{{.}}{{end}} checked={{with index .Config.Labels "` + LabelChecked + `"}}{{.}}{{end}} on={{with index .Config.Labels "` + LabelOn + `"}}{{.}}{{end}} system={{with index .Config.Labels "` + LabelSystem + `"}}{{.}}{{end}} same={{with index .Config.Labels "` + LabelSame + `"}}{{.}}{{end}} machine={{with index .Config.Labels "` + LabelMachine + `"}}{{.}}{{end}} {{join .RepoTags " "}}`}, ids...)
+	return append([]string{"image", "inspect", "--format", `{{.Id}} {{index .Config.Labels "` + LabelProject + `"}} {{index .Config.Labels "` + LabelTime + `"}} real={{with index .Config.Labels "` + LabelReal + `"}}{{.}}{{end}} checked={{with index .Config.Labels "` + LabelChecked + `"}}{{.}}{{end}} on={{with index .Config.Labels "` + LabelOn + `"}}{{.}}{{end}} system={{with index .Config.Labels "` + LabelSystem + `"}}{{.}}{{end}} same={{with index .Config.Labels "` + LabelSame + `"}}{{.}}{{end}} machine={{with index .Config.Labels "` + LabelMachine + `"}}{{.}}{{end}} asks={{with index .Config.Labels "` + LabelAsks + `"}}{{.}}{{end}} {{join .RepoTags " "}}`}, ids...)
 }
 
 // ParseImages reads the output of InspectArgs, oldest first. Passed is the project's own tag and no other.
@@ -455,6 +457,9 @@ func (d Docker) ParseImages(out string) []Image {
 				}
 				if machine, found := strings.CutPrefix(field, "machine="); found {
 					image.Machine = machine
+				}
+				if asks, found := strings.CutPrefix(field, "asks="); found {
+					image.Asks = asks
 				}
 				if system, found := strings.CutPrefix(field, "system="); found {
 					image.System = system

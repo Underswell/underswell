@@ -19,7 +19,7 @@ func sourcesCmd(m Images, user, sub string, flags, binds []string) Cmd {
 }
 
 // sources runs the command on an installed machine with the database at the release's schema; the change is the
-// first account's (env.User, as enroll), the way host.
+// first account's, by the name the database holds for it, the way host.
 func sources(ctx context.Context, env Env, rest []string) error {
 	if err := env.Images.Check(); err != nil {
 		return err
@@ -31,8 +31,8 @@ func sources(ctx context.Context, env Env, rest []string) error {
 	if slices.Contains(flags, "--secret-stdin") && (env.Terminal == nil || env.Terminal()) {
 		return errors.New("--secret-stdin reads a pipe, not a terminal, which would show the value: pipe it in, or use --secret-file FILE")
 	}
-	if env.Attach == nil || env.User == "" {
-		return errors.New("sources runs uw-auth on this command's streams for the first account, named by the account: neither is there")
+	if env.Attach == nil {
+		return errors.New("sources runs uw-auth on this command's streams: they are not there")
 	}
 	if err := requireDaemon(ctx, env); err != nil {
 		return err
@@ -48,7 +48,11 @@ func sources(ctx context.Context, env Env, rest []string) error {
 	if err := checkSchema(ctx, env); err != nil {
 		return err
 	}
-	code, err := env.Attach(ctx, sourcesCmd(env.Images, env.User, rest[0], flags, binds))
+	user, err := accountName(ctx, env)
+	if err != nil {
+		return err
+	}
+	code, err := env.Attach(ctx, sourcesCmd(env.Images, user, rest[0], flags, binds))
 	switch {
 	case err != nil:
 		return fmt.Errorf("docker could not be run: %w", err)

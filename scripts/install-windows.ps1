@@ -181,14 +181,13 @@ if ($url -like 'file:///*') {
   $linux = 'file://' + $r.Lines[0].Trim()
 }
 $code = Invoke-Linux 'underswell' (@'
-set -eu
+set -euo pipefail
 for i in $(seq 1 30); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 1; done
 systemctl --user is-enabled docker > /dev/null 2>&1 || dockerd-rootless-setuptool.sh install > "$HOME/.docker-setup.log" 2>&1 || { tail -n 8 "$HOME/.docker-setup.log"; exit 1; }
 systemctl --user start docker
-if ! command -v underswell > /dev/null; then
-  curl -fsSL --proto '=https,file' --proto-redir '=https' "@FROM@/install.sh" -o "$HOME/.underswell-install.sh"
-  UNDERSWELL_RELEASE_URL="@FROM@" sh "$HOME/.underswell-install.sh"
-fi
+curl -fsSL --proto '=https,file' --proto-redir '=https' "@FROM@/install.sh" -o "$HOME/.underswell-install.sh"
+# an installed command is not replaced: the end says how to switch to this release
+UNDERSWELL_RELEASE_URL="@FROM@" sh "$HOME/.underswell-install.sh" | sed '/^next: underswell upgrade /d'
 underswell up
 '@.Replace('@FROM@', $linux))
 if ($code -ne 0) {
@@ -263,10 +262,19 @@ $link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Underswell.url'
 Set-Ours $link "; $sig`r`n[InternetShortcut]`r`nURL=$page`r`n" $sig
 if ((Get-ScheduledTask -TaskName $taskName -TaskPath '\').State -ne 'Running') { Stop-Here "the task $taskName does not stay running. Look at it in the Task Scheduler, then run the same line again." }
 Say 'installed. Next, in this window or a new one:'
-Write-Host '  underswell enroll                                        your account for the console'
-Write-Host '  underswell login claude                                  or codex'
-Write-Host '  underswell project add --open NAME "C:\path\to\project"  your project, with its full path'
-Say "$(if ($new) { 'the console opens after your first project; ' })then open the link Underswell on the desktop, or $page"
+Write-Host '  underswell up'
+Say 'then open in your browser the address that it shows last: the page goes with you, step by step, through your password, your provider and your project'
+Say "later open the link Underswell on the desktop, or $page"
+# the release of the line is placed beside an installed one: only underswell upgrade switches to it
+$r = Invoke-Wsl -d $name -u underswell --cd / --exec bash -lc 'grep ^version= ~/.underswell-install.sh; underswell version'
+if ($r.Code -ne 0) { Stop-Here 'the version that runs could not be read. Run the same line again.' }
+$text = $r.Lines -join "`n"
+if ($text -match '(?m)^version="[^"]+"') {
+  $line = $Matches[0].Split('"')[1]
+  if ($text -match '(?m)^underswell (v\S+)' -and $Matches[1] -cne $line) {
+    Say "Underswell still runs $($Matches[1]); to switch to $line, in this window or a new one type: underswell upgrade $line"
+  }
+}
 } finally {
   if ($held) { $lock.ReleaseMutex() }
   $env:WSL_UTF8 = $utf8

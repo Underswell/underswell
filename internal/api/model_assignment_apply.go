@@ -70,7 +70,11 @@ func (h *assignmentHandler) read(w http.ResponseWriter, r *http.Request, _ auth.
 		h.internal(w, "read the model assignment", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, assignmentJSON(cur, h.keys, h.runtimes))
+	body := assignmentJSON(cur, h.keys, h.runtimes)
+	if h.def != nil {
+		body["default"] = h.def
+	}
+	writeJSON(w, http.StatusOK, body)
 }
 
 func (h *assignmentHandler) store(w http.ResponseWriter, r *http.Request, p auth.Principal) {

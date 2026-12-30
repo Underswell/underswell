@@ -17,9 +17,6 @@ func enroll(ctx context.Context, std IO, env Env) error {
 		return errors.New("enroll needs a terminal: the password is typed twice and is never read from a pipe or a file; " +
 			"run underswell enroll in a terminal window")
 	}
-	if env.User == "" {
-		return errors.New("the account's name could not be read: it names the first console account")
-	}
 	if err := requireDaemon(ctx, env); err != nil {
 		return err
 	}
@@ -28,12 +25,21 @@ func enroll(ctx context.Context, std IO, env Env) error {
 	} else if !done {
 		return errors.New("the installation is not finished: run underswell up first")
 	}
+	// The lock of the commands that change the installation, held until the account is made.
+	unlock, err := holdSwitch(env)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := owedUpgrade(env, "no account is created"); err != nil {
+		return err
+	}
 	n, err := accounts(ctx, env)
 	if err != nil {
 		return err
 	}
 	if n > 0 {
-		fmt.Fprintln(std.Stdout, "enroll: the first account already exists; nothing was changed. Sign in with it at "+env.Images.consoleURL()+
+		fmt.Fprintln(std.Stdout, "enroll: the first account already exists; nothing was changed. Sign in with it "+signInAt(env)+
 			" (this build creates only the first account)")
 		return nil
 	}

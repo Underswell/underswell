@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"underswell/internal/redact"
 )
 
 // Outcome is one command that Underswell ran. Exit is -1 when no sign of life came in time, or nothing ran.
@@ -26,23 +28,59 @@ type Outcome struct {
 	Disagrees bool   `json:",omitempty"` // of a kept application: up by its port, not by its own sign
 }
 
+// Whole is all of the output, of which Output keeps the end.
+func (o Outcome) Whole() string { return o.whole }
+
 // volatile is what differs from run to run by itself: durations, times of day and dates. Other numbers say something.
 var volatile = regexp.MustCompile(`\b[0-9]+([.,][0-9]+)*\s?(ns|µs|us|ms|s|secs?|seconds?|m|mins?|minutes?)\b|\b[0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]+)?|\b[0-9]{4}-[0-9]{2}-[0-9]{2}`)
 
 // endedNote is what is said of such a start.
 const endedNote = "ran and ended well"
 
+// filter is what the kept output goes through.
+var filter = redact.Text
+
+// filtered is how much of the end of an output goes through it: far more than the 4000 bytes that are kept, so that a
+// large output costs no more.
+const filtered = 64 << 10
+
+// filterPart is the part of output that is filtered: its last bytes, from the start of a line where it has one. A private
+// key block that is open there gets its first line again, by which alone it is known.
+func filterPart(output string) string {
+	output = strings.TrimRight(output, "\n")
+	from := len(output) - filtered
+	if from <= 0 {
+		return output
+	}
+	if i := strings.IndexByte(output[from-1:], '\n'); i >= 0 {
+		from += i
+	}
+	before, part := output[:from], output[from:]
+	if i := strings.LastIndex(before, "PRIVATE KEY-----"); i >= 0 {
+		if j := strings.LastIndex(before[:i], "-----"); j >= 0 && strings.HasPrefix(before[j:], "-----BEGIN ") {
+			return "-----BEGIN PRIVATE KEY-----\n" + part
+		}
+	}
+	return part
+}
+
 // OlderNote is what is said of such a start.
 const OlderNote = "something older already answered there before this start, so its check is no proof of this start"
 
 func (d Docker) outcome(name, cmd string, from time.Time, exit int, output string, ended ...bool) Outcome {
-	lines := strings.Split(strings.TrimRight(output, "\n"), "\n")
+	// What is kept and said goes through the filter by shape first: after a cut, a secret may have lost the start by
+	// which it is known. whole and Sum stay as the command printed them, for the counting and the comparing.
+	// The command's time ends here: the filter's own is not part of it.
+	seconds := time.Since(from).Round(100 * time.Millisecond).Seconds()
+	kept, _ := filter(filterPart(output))
+	lines := strings.Split(strings.TrimRight(kept, "\n"), "\n")
 	out := strings.Join(lines[max(0, len(lines)-40):], "\n")
-	o := Outcome{Name: name, Cmd: cmd, Exit: exit, Seconds: time.Since(from).Round(100 * time.Millisecond).Seconds(), Output: out[max(0, len(out)-4000):], whole: output, Sum: fmt.Sprintf("%x", sha256.Sum256([]byte(volatile.ReplaceAllString(output, "0")))), Ended: slices.Contains(ended, true)}
+	o := Outcome{Name: name, Cmd: cmd, Exit: exit, Seconds: seconds, Output: out[max(0, len(out)-4000):], whole: output, Sum: fmt.Sprintf("%x", sha256.Sum256([]byte(volatile.ReplaceAllString(output, "0")))), Ended: slices.Contains(ended, true)}
 	if d.Say != nil {
 		said := "ok"
 		if exit != 0 {
-			said = "failed (" + strconv.Itoa(exit) + "): " + lines[len(lines)-1]
+			last := lines[len(lines)-1]
+			said = "failed (" + strconv.Itoa(exit) + "): " + last[max(0, len(last)-4000):]
 		} else if o.Ended {
 			said = endedNote
 		}

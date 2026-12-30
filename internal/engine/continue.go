@@ -43,5 +43,6 @@ func (e *Engine) Continue(ctx, run context.Context, task Task) (Submitted, error
 		hold.release()
 		return Submitted{}, err
 	}
+	e.work.Store(task.ID, true) // Runs; background removes it
 	return e.background(run, a, hold), nil
 }

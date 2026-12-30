@@ -94,6 +94,7 @@ type Service struct {
 	screens  map[string]screen
 	talks    map[string]string // by image, which never changes
 	examples map[string]asked
+	alone    map[string]bool // the projects that are taken (Alone)
 }
 
 // asked is what one reading of an image gave, nil for none, and when.
@@ -203,11 +204,11 @@ func (s *Service) pending(ctx context.Context, name string) ([]openimage.Message
 	if err != nil || len(waiting) == 0 {
 		return nil, err
 	}
-	images, err := s.Docker.Projects(ctx) // not s.images: s.mu may be held
-	if err != nil || len(images[name]) == 0 {
+	images, err := s.Docker.Of(ctx, name)
+	if err != nil || len(images) == 0 {
 		return waiting, err
 	}
-	return openimage.Pending(ctx, s.Docker.Output, job, images[name][len(images[name])-1].ID)
+	return openimage.Pending(ctx, s.Docker.Output, job, images[len(images)-1].ID)
 }
 
 func (s *Service) talk(ctx context.Context, image string) (string, error) {
@@ -408,14 +409,14 @@ func (s *Service) images(ctx context.Context, name string) ([]openimage.Image, e
 	if !projectName.MatchString(name) {
 		return nil, ErrNoProject
 	}
-	all, err := s.Docker.Projects(ctx)
+	all, err := s.Docker.Of(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	if len(all[name]) == 0 {
+	if len(all) == 0 {
 		return nil, ErrNoProject
 	}
-	return all[name], nil
+	return all, nil
 }
 
 // Get is one project's conversation.
@@ -566,6 +567,9 @@ func (s *Service) next(ctx context.Context, name string) error {
 	}
 	if j.status == "running" {
 		s.watch(spec, j.id, false)
+		return nil
+	}
+	if s.alone[name] { // what waits stays until the project is given back
 		return nil
 	}
 	waiting, err := s.pending(ctx, name)

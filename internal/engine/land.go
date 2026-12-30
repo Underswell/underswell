@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"underswell/internal/sandbox"
+	"underswell/internal/sourcedriver"
 	"underswell/internal/storage"
 )
 
@@ -81,6 +82,11 @@ type LandWrite struct {
 
 // Land runs the explicit land request of one decision and returns its terminal result.
 func (e *Engine) Land(ctx context.Context, decisionID, accountID string) (storage.LandingResult, error) {
+	return e.land(ctx, decisionID, accountID, nil)
+}
+
+// land is both forms; bosun is nil for a person.
+func (e *Engine) land(ctx context.Context, decisionID, accountID string, bosun *BosunPorts) (storage.LandingResult, error) {
 	if e.cfg.Targets == nil || e.cfg.LandingReads == nil || e.cfg.Lander == nil || e.cfg.LandingResults == nil {
 		return storage.LandingResult{}, fmt.Errorf("engine: %w", ErrLandingNotConfigured)
 	}
@@ -113,9 +119,20 @@ func (e *Engine) Land(ctx context.Context, decisionID, accountID string) (storag
 	case err != nil:
 		return storage.LandingResult{}, unresolved("read the target", err)
 	}
-	r, err := e.landAt(ctx, d, commit)
+	if bosun != nil && commit != d.FinalCommit && commit != d.ExpectedOld {
+		return storage.LandingResult{}, fmt.Errorf("engine: land %s: %w", decisionID, ErrMoved)
+	}
+	r, err := e.landAt(ctx, d, commit, bosun)
 	if err != nil {
 		return storage.LandingResult{}, err
+	}
+	// The writer can still find that the target is not what it was: for Bosun that is no refusal.
+	if bosun != nil && targetChanged(r.Reason) {
+		// Somebody may have brought the approved commit there: read once more, never write again.
+		if commit, err = e.readAgain(ctx, d); err != nil || commit != d.FinalCommit {
+			return storage.LandingResult{}, fmt.Errorf("engine: land %s: %w", decisionID, ErrMoved)
+		}
+		r, _ = e.landAt(ctx, d, commit, bosun) // at the approved commit nothing is written
 	}
 	r.RequestedBy = accountID // the result keeps who asked (migration 018)
 	if err := e.cfg.LandingResults.Write(ctx, r); err != nil {
@@ -195,21 +212,41 @@ func (e *Engine) landingState(ctx context.Context, decisionID string) (storage.S
 
 // landAt is the result the target's commit decides: NEW settles with no write, OLD runs the
 // writer once, anything else refuses under F1.
-func (e *Engine) landAt(ctx context.Context, d storage.StoredDecision, commit string) (storage.LandingResult, error) {
+func (e *Engine) landAt(ctx context.Context, d storage.StoredDecision, commit string, bosun *BosunPorts) (storage.LandingResult, error) {
 	r := storage.LandingResult{DecisionID: d.ID, FinalCommit: d.FinalCommit, ExpectedOld: d.ExpectedOld, Observed: commit}
 	switch commit {
 	case d.FinalCommit:
 		r.Outcome, r.AlreadyThere = "landed", true
 		return r, nil
 	case d.ExpectedOld:
+		if bosun != nil && (bosun.Look == nil || bosun.Begin == nil) {
+			return r, fmt.Errorf("engine: %w", ErrLandingNotConfigured)
+		}
 		if e.cfg.Backups == nil {
 			return r, fmt.Errorf("engine: land: %w: directory: --landing-backup-dir is not set", ErrLandingBackup)
 		}
+		if err := bosun.look(ctx, d); err != nil {
+			return r, err // no backup for a landing that is held
+		}
 		dir, err := e.cfg.Backups.Backup(ctx, BackupRequest{DecisionID: d.ID, ProjectVolume: d.Repository, TargetRef: d.Ref, Commit: d.ExpectedOld})
 		if err != nil {
+			if bosun != nil {
+				// The target may be why: it is read once more.
+				switch commit, readErr := e.readAgain(ctx, d); {
+				case readErr != nil || commit == d.ExpectedOld:
+				case commit == d.FinalCommit:
+					return e.landAt(ctx, d, commit, bosun)
+				default:
+					return r, fmt.Errorf("engine: land %s: %w", d.ID, ErrMoved)
+				}
+			}
 			return r, fmt.Errorf("engine: land: %w", err)
 		}
 		e.logf("landing backup (actor: engine): decision %s: %s", d.ID, dir)
+		// Between this and the writer stands nothing.
+		if err := bosun.begin(ctx, d); err != nil {
+			return r, err
+		}
 		w, err := e.cfg.Lander.Land(ctx, LandRequest{DecisionID: d.ID, Attempt: d.AttemptID, ProjectVolume: d.Repository,
 			TargetRef: d.Ref, Old: d.ExpectedOld, New: d.FinalCommit})
 		if err != nil {
@@ -219,6 +256,60 @@ func (e *Engine) landAt(ctx context.Context, d storage.StoredDecision, commit st
 	}
 	r.Outcome, r.Reason = "refused", "the target ref is not at the reviewed base commit"
 	return r, nil
+}
+
+// look asks Bosun's last look; a person's landing has none.
+func (p *BosunPorts) look(ctx context.Context, d storage.StoredDecision) error {
+	if p == nil {
+		return nil
+	}
+	return held(p.Look(ctx, bindingOf(d)))
+}
+
+// begin is the last look again, after the backup, and then the mark that the write begins.
+func (p *BosunPorts) begin(ctx context.Context, d storage.StoredDecision) error {
+	if p == nil {
+		return nil
+	}
+	if err := p.look(ctx, d); err != nil {
+		return err
+	}
+	return held(p.Begin(ctx, bindingOf(d)))
+}
+
+// held: a port that fails is "no".
+func held(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &HeldError{err}
+}
+
+func bindingOf(d storage.StoredDecision) LandBinding {
+	return LandBinding{DecisionID: d.ID, AttemptID: d.AttemptID, FinalCommit: d.FinalCommit,
+		EvidenceDigest: d.EvidenceDigest, SnapshotDigest: d.SnapshotDigest, ReviewDigest: d.ReviewDigest,
+		Repository: d.Repository, Ref: d.Ref, ExpectedOld: d.ExpectedOld}
+}
+
+// readAgain is the trusted target read once more, under the exclusion that is held. A ref that
+// names no commit reads as "".
+func (e *Engine) readAgain(ctx context.Context, d storage.StoredDecision) (string, error) {
+	commit, err := e.cfg.Targets.ReadTarget(ctx, d.Repository, d.Ref, d.ExpectedOld)
+	if errors.Is(err, ErrTargetNotACommit) {
+		return "", nil
+	}
+	e.logMetadata(err, "landing of "+d.ID)
+	return commit, err
+}
+
+// targetChanged: the writer's refusals that say the target is not what it was.
+func targetChanged(reason string) bool {
+	switch reason {
+	case sourcedriver.LandCodeTargetMoved, sourcedriver.LandCodeUpdateRefused,
+		sourcedriver.LandCodeTargetUnreadable, sourcedriver.LandCodeSymbolicTarget:
+		return true
+	}
+	return false
 }
 
 // written is the result of the writer's known outcome.

@@ -107,10 +107,15 @@ func signIn(ctx context.Context, std IO, env Env, p provider, image, proxy strin
 }
 
 // restartWith starts the application again with the connected runtimes when a project is
-// registered: a composition that did not change restarts nothing.
+// registered, and the console's page when none is: a composition that did not change restarts nothing.
 func restartWith(ctx context.Context, std IO, env Env) error {
-	if _, registered, err := LoadRegistration(env.StateDir); err != nil || !registered {
+	if _, registered, err := LoadRegistration(env.StateDir); err != nil {
 		return err
+	} else if !registered {
+		if refreshPage(ctx, std, env) {
+			loginNext(ctx, std, env, false)
+		}
+		return nil
 	}
 	unlock, err := holdSwitch(env)
 	if err != nil {
@@ -127,5 +132,33 @@ func restartWith(ctx context.Context, std IO, env Env) error {
 	if err := startDatabase(ctx, env); err != nil {
 		return err
 	}
-	return startApp(ctx, std, env, project)
+	if err := startApp(ctx, std, env, project); err != nil {
+		return err
+	}
+	loginNext(ctx, std, env, true)
+	return nil
+}
+
+// loginNext is a login's last line: the one thing to do next. With no project and no account the page in the browser
+// creates it.
+func loginNext(ctx context.Context, std IO, env Env, registered bool) {
+	account, _ := accountOf(ctx, env)
+	back := ""
+	if env.Images.Console != "" {
+		back = "go back to the browser: " + env.Images.consoleURL()
+	}
+	switch nextStep(account, registered, back != "") {
+	case stepUnread:
+		fmt.Fprintln(std.Stdout, accountUnread)
+	case stepEnroll:
+		next := "next: underswell enroll"
+		if back != "" {
+			next += ", then " + back
+		}
+		fmt.Fprintln(std.Stdout, next)
+	default:
+		if back != "" {
+			fmt.Fprintln(std.Stdout, back)
+		}
+	}
 }

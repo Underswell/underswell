@@ -1,6 +1,8 @@
 package api
 
 import (
+	"time"
+
 	"underswell/internal/product"
 	"underswell/internal/storage"
 )
@@ -10,12 +12,21 @@ import (
 // runs). Its zero value shows one slot and no product.
 type Installation struct {
 	TargetRef string
+	Volume    string // the project's volume, which with its name and TargetRef is the registration
 	Slots     int
 	Products  product.Set
 	Runnable  func(product.Product) error
 	// PlanEntries decodes a plan's entries from its approved review artifact with the sequencer's own decoder (console
 	// v2 S4, the operations lanes); nil shows every open plan as unreadable.
+	// LookedAt is the time of the loop's last look; nil, or false, is none.
+	LookedAt    func() (time.Time, bool)
 	PlanEntries func(art storage.StoredReviewArtifact, approved, planID string) ([]PlanEntry, error)
+}
+
+// WithVolume names the project's volume.
+func (i Installation) WithVolume(volume string) Installation {
+	i.Volume = volume
+	return i
 }
 
 // slots is the engine's number of slots: 1 unless the server says more.

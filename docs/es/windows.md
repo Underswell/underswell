@@ -23,14 +23,22 @@ Underswell funciona en Windows dentro de WSL, el Linux para Windows de Microsoft
 
 Si algo se detiene, lea las últimas líneas y pegue otra vez la misma línea: lo que ya está hecho se conserva.
 
-## 2. Su cuenta y su proveedor
+## 2. Su contraseña y su proveedor
 
 En la misma ventana:
 
-    underswell enroll
+    underswell up
+
+Abra en el navegador la dirección que muestra al final y elija su contraseña. El usuario es `underswell`. Esa
+dirección sirve una sola vez, durante una hora: `underswell up` da una nueva. La página muestra después los pasos que
+faltan y sus comandos. Si prefiere la terminal, `underswell enroll` crea la cuenta.
+
+Conecte su proveedor:
+
     underswell login claude
 
-`enroll` pide dos veces una contraseña nueva; al escribir no se ve nada. `login` muestra una dirección: ábrala en el navegador y siga los pasos. Para ChatGPT escriba `underswell login codex`; para OpenCode, `underswell login opencode`.
+`login` muestra una dirección: ábrala en el navegador y siga los pasos. Para ChatGPT escriba
+`underswell login codex`; para OpenCode, `underswell login opencode`.
 
 ## 3. Su proyecto
 
@@ -44,10 +52,12 @@ Cuando aparezca `>`, ya no está en PowerShell: lo que escriba le llega al agent
 
 ## 4. La consola
 
-Abra el enlace **Underswell** del escritorio, o la dirección que el instalador mostró al final, normalmente http://127.0.0.1:7421/app/ (termina en `/console/sign-in` si la versión no trajo consola). Escriba `127.0.0.1`, no `localhost`. La consola se abre cuando ya agregó su primer proyecto. El usuario es `underswell`, con la contraseña del paso 2.
+Abra el enlace **Underswell** del escritorio, o la dirección que el instalador mostró al final, normalmente http://127.0.0.1:7421/app/ (termina en `/console/sign-in` si la versión no trajo consola). Escriba `127.0.0.1`, no `localhost`. El usuario es `underswell`, con la contraseña del paso 2.
 
 ## Conviene saber
 
+- Para actualizar, ejecute otra vez la línea del paso 1. Coloca la versión nueva al lado de la suya y, al final,
+  dice qué escribir: `underswell upgrade VERSION`.
 - Después de reiniciar, entre a Windows y espere unos dos minutos: Underswell vuelve solo.
 - Funciona mientras la sesión de Windows esté abierta.
 - Cada vez que se ejecuta, el instalador vuelve a escribir sus archivos: los cambios que usted les haga se pierden.

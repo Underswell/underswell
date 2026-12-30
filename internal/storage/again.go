@@ -30,7 +30,17 @@ func (s *EngineStore) CreateAgainAndOpenAttempt(ctx context.Context, t NewTask, 
 		return "", "", fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if taskID, attemptID, err = runAgain(ctx, tx, t, failedID, engineInstance); err != nil {
+		return "", "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", "", fmt.Errorf("commit: %w", err)
+	}
+	return taskID, attemptID, nil
+}
 
+// runAgain is the run again inside tx, which the caller commits; RetryBosunTask (bosun_retry.go) shares it.
+func runAgain(ctx context.Context, tx pgx.Tx, t NewTask, failedID, engineInstance string) (taskID, attemptID string, err error) {
 	var same bool
 	err = tx.QueryRow(ctx, "SELECT project = $2 AND target_repository IS NOT DISTINCT FROM $3 AND target_ref IS NOT DISTINCT FROM $4 AND instruction = $5 AND product_input IS NOT DISTINCT FROM $6"+
 		" FROM tasks WHERE id = $1 FOR UPDATE", append(append([]any{failedID, t.Project}, targetArgsOf(t)...), t.Instruction, productInputOf(t))...).Scan(&same)
@@ -74,9 +84,6 @@ func (s *EngineStore) CreateAgainAndOpenAttempt(ctx context.Context, t NewTask, 
 		append(append([]any{t.Project, t.BaseCommit, t.Instruction, t.CreatedBy, engineInstance}, targetArgsOf(t)...), productInputOf(t), t.First.Product, t.First.Role, slotOf(t.Slot))...).Scan(&taskID, &attemptID)
 	if err != nil {
 		return "", "", forKey(createOpenError(err), t.First)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", "", fmt.Errorf("commit: %w", err)
 	}
 	return taskID, attemptID, nil
 }

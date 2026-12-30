@@ -96,7 +96,18 @@ func (d Docker) Logs(ctx context.Context, container string, lines int) (string, 
 
 // Projects are the project images of the daemon by project, oldest first.
 func (d Docker) Projects(ctx context.Context) (map[string][]Image, error) {
-	out, err := d.run(ctx, nil, ListArgs("")...)
+	return d.byProject(ctx, "")
+}
+
+// Of are the images of one project, oldest first; none is no error. A daemon may hold thousands of images of others:
+// what is asked of one project never reads them.
+func (d Docker) Of(ctx context.Context, project string) ([]Image, error) {
+	all, err := d.byProject(ctx, project)
+	return all[project], err
+}
+
+func (d Docker) byProject(ctx context.Context, project string) (map[string][]Image, error) {
+	out, err := d.run(ctx, nil, ListArgs(project)...)
 	if err != nil {
 		return nil, err
 	}

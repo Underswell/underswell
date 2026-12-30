@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"underswell/internal/prep"
@@ -37,12 +38,17 @@ func (e *Engine) resolveAtCreate(ctx context.Context, s Submission) error {
 	if err != nil || d == nil || eco == "" {
 		return nil
 	}
-	pl, err := PlanFor(ctx, d.Policy, d.Trees, TreeSource{Dir: s.ProjectDir, Volume: s.ProjectVolume, Base: s.BaseCommit}, eco)
+	trees := &markedReads{TreeReader: d.Trees}
+	pl, err := PlanFor(ctx, d.Policy, trees, TreeSource{Dir: s.ProjectDir, Volume: s.ProjectVolume, Base: s.BaseCommit}, eco)
 	if err == nil && eco == "node" {
 		err = nodeAtCreate(p, s.ProductInput, pl)
 	}
 	if err != nil {
-		return fmt.Errorf("engine: %w: %w", ErrBadInput, refuse(prep.Diagnose(prep.StageResolve, err)))
+		refused := fmt.Errorf("engine: %w: %w", ErrBadInput, refuse(prep.Diagnose(prep.StageResolve, err)))
+		if trees.failed {
+			return unreadProject{refused}
+		}
+		return refused
 	}
 	// The input was checked as the product reads it; the build tool is known only now, and its variant has its own control files.
 	if err := product.CheckInput(p.ForBuildTool(pl.Build.Tool), s.ProductInput); err != nil {
@@ -129,4 +135,30 @@ func (e *Engine) recordToolchain(ctx context.Context, a *attempt) error {
 		}
 	}
 	return nil
+}
+
+// ErrProjectUnread marks a refusal that came from a read of the project that failed: a later try can read it.
+var ErrProjectUnread = errors.New("the project could not be read")
+
+type unreadProject struct{ error }
+
+func (u unreadProject) Is(target error) bool { return target == ErrProjectUnread }
+func (u unreadProject) Unwrap() error        { return u.error }
+
+// markedReads notes that a read of the project's tree failed.
+type markedReads struct {
+	TreeReader
+	failed bool
+}
+
+func (m *markedReads) List(ctx context.Context, src TreeSource) ([]prep.File, error) {
+	list, err := m.TreeReader.List(ctx, src)
+	m.failed = m.failed || err != nil
+	return list, err
+}
+
+func (m *markedReads) Read(ctx context.Context, src TreeSource, paths []string) (map[string][]byte, error) {
+	data, err := m.TreeReader.Read(ctx, src, paths)
+	m.failed = m.failed || err != nil
+	return data, err
 }

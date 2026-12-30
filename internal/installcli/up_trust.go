@@ -14,7 +14,7 @@ func upTrust(ctx context.Context, std IO, env Env) {
 	}
 	say := func(what string) { fmt.Fprintf(std.Stdout, "warning: %s%s", what, newline) }
 	read, cancel := context.WithTimeout(ctx, probeBound)
-	res, err := env.Runner.Run(read, trustRun(env.Images, env.User, trustAsk{sub: "list"}))
+	res, err := env.Runner.Run(read, trustRun(env.Images, "", trustAsk{sub: "list"}))
 	cancel()
 	if err != nil || res.Exit != 0 {
 		say("the image trust settings could not be read, so the running daemon was not checked against them")

@@ -328,11 +328,12 @@ func openRound(ctx context.Context, std IO, env Env, name string, said []openima
 	return openKept(ctx, std, env, name, openStart(ctx, std, env, name, image))
 }
 
-// openKept registers what the job made; without an error it ends with the word to synchronise.
+// openKept registers what the job made; without an error it ends with the word to synchronise and the next step.
 func openKept(ctx context.Context, std IO, env Env, name string, shown error) error {
 	err := errors.Join(shown, openRegister(ctx, std, env, name))
 	if err == nil {
 		fmt.Fprintln(std.Stdout, "if the agent saved changes in your folder, on the branch that you added, run underswell project sync before you create a task")
+		projectNext(ctx, std, env)
 	}
 	return err
 }

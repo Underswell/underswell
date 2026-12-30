@@ -44,5 +44,6 @@ type Env struct {
 
 	unlockWizard func() // lets go of the wizard lock this run holds (Run sets it)
 	locked       bool   // the upgrade's lock is this run's already, or its parent rollback's
+	upgrading    bool   // up ends an upgrade: the key of the page that exists stays
 	placeIn      string // set to read a command installed by hand: bootstrap writes here and leaves the command
 }

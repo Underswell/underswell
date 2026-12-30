@@ -24,13 +24,13 @@ func (b Images) Start(ctx context.Context, image, container string, n Network) e
 	return b.Docker.Start(ctx, image, container, l, nil, n.Cut)
 }
 
-// Freeze keeps the container as the project's next image.
-func (b Images) Freeze(ctx context.Context, container string, cut []string) (string, error) {
+// Freeze keeps the container as the project's next image, which says whether the agent asks (openimage.LabelAsks).
+func (b Images) Freeze(ctx context.Context, container string, cut []string, asks string) (string, error) {
 	stored, err := openimage.CutChange(cut)
 	if err != nil {
 		return "", err
 	}
-	return b.Docker.Freeze(ctx, container, b.Project, stored...)
+	return b.Docker.Freeze(ctx, container, b.Project, append(stored, openimage.AsksChange(asks))...)
 }
 
 // Kill removes the container; Stop only ends it.

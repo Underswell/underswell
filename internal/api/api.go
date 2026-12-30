@@ -117,6 +117,8 @@ type Config struct {
 	OpenProjects OpenProjects
 	// Machines is what the machines' routes act on; optional: nil is none.
 	Machines Machines
+	// Default is what a job with no stored model entry runs on; nil for none.
+	Default *ModelDefault
 }
 
 type tasks interface {
@@ -185,7 +187,7 @@ func Routes(c Config) ([]authweb.Route, *Console, error) {
 	}
 	h.inst, h.runtimes = c.Installation, c.Runtimes
 	sw := &switchHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewSwitchWriterOf(c.Decisions), wake: c.Wake}
-	as := &assignmentHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewAssignmentWriterOf(c.Decisions), keys: c.Keys, runtimes: c.Runtimes}
+	as := &assignmentHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewAssignmentWriterOf(c.Decisions), keys: c.Keys, runtimes: c.Runtimes, def: c.Default}
 	sb := &sandboxHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewSandboxSettingsWriterOf(c.Decisions), sink: c.SandboxSink, facts: c.SandboxFacts}
 	rd := (&readsHandler{handler: h}).find(c.Reads.SettledReader(), storage.NewProgressReaderOf(c.Reads))
 	routes := append(append(append(append(routeTable(h), switchRoutes(sw)...), assignmentRoutes(as)...), sandboxRoutes(sb)...), consoleReadRoutes(rd)...)
@@ -201,6 +203,7 @@ func Routes(c Config) ([]authweb.Route, *Console, error) {
 func Table() []authweb.Route {
 	t := append(append(append(append(append(routeTable(nil), switchRoutes(nil)...), assignmentRoutes(nil)...), sandboxRoutes(nil)...), vesselRoutes(nil)...), consoleReadRoutes(nil)...)
 	t = append(append(t, exclusionsRoutes(nil)...), append(openRoutes(nil), machineRoutes(nil)...)...)
+	t = append(t, BosunSayRoutes(nil, storage.BosunPlace{}, nil, nil)...)                                       // the server mounts it (server.newHandler)
 	return append(append(append(t, sourceRoutes(nil)...), SourceCheckRoutes(nil, nil)...), trustRoutes(nil)...) // SW1 and CK2: the server mounts them (server.settingsFor, checkRoutes)
 }
 

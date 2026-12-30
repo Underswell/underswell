@@ -71,10 +71,17 @@ func (e *Engine) runtimeOn(a *attempt) RuntimeImages {
 // runtime's default effort on Codex, none on Claude.
 func (e *Engine) legacySelection(k storage.AssignmentKey) selection {
 	s := selection{key: k, runtime: e.runtimeName(), model: e.cfg.Model, revision: unitFlag}
-	if s.runtime == "codex" {
-		s.effort = codexrun.DefaultEffort(s.model)
-	}
+	s.effort = UnitEffort(s.runtime, s.model)
 	return s
+}
+
+// UnitEffort is the effort of a run with no stored entry: Codex's is asked for, the other runtimes
+// pass none and the CLI takes its own.
+func UnitEffort(runtime, model string) string {
+	if runtime == "codex" {
+		return codexrun.DefaultEffort(model)
+	}
+	return ""
 }
 
 // firstTask is the submission's task with the key and the execution slot of its first attempt.

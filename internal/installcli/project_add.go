@@ -2,6 +2,7 @@ package installcli
 
 import (
 	"context"
+	"fmt"
 )
 
 // projectAdd registers the one project of the installation: it reads the folder, seeds a new
@@ -20,5 +21,32 @@ func projectAdd(ctx context.Context, std IO, env Env, c Command) error {
 	if err := startDatabase(ctx, env); err != nil {
 		return err
 	}
-	return startApp(ctx, std, env, project)
+	if err := startApp(ctx, std, env, project); err != nil {
+		return err
+	}
+	projectNext(ctx, std, env)
+	return nil
+}
+
+// projectNext is project add's last line. A project added before there is an account needs one first.
+func projectNext(ctx context.Context, std IO, env Env) {
+	account, _ := accountOf(ctx, env)
+	task := ""
+	if env.Images.Console != "" {
+		task = "open " + env.Images.consoleURL() + " and create a task"
+	}
+	switch nextStep(account, true, env.Images.Console != "") {
+	case stepUnread:
+		fmt.Fprintln(std.Stdout, accountUnread)
+	case stepEnroll:
+		next := "next: underswell enroll"
+		if task != "" {
+			next += ", then " + task
+		}
+		fmt.Fprintln(std.Stdout, next)
+	default:
+		if task != "" {
+			fmt.Fprintln(std.Stdout, task)
+		}
+	}
 }

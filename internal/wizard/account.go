@@ -8,9 +8,16 @@ import (
 	"underswell/internal/authstate"
 )
 
+// FirstUser is the first console account's name wherever Underswell creates it: up's page, the wizard's page and enroll.
+const FirstUser = "underswell"
+
 // account creates the first account for the holder of the setup code and signs it in. The order is fixed: body, code form,
 // accounts, code, expiry, validators, create, sign in. Nothing of the body is echoed or logged.
 func (s *server) account(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	if s.state.pageOnly && s.state.CodeStatus() == "none" {
+		refuse(w, http.StatusConflict, noInstaller, noInstallerAccount)
+		return
+	}
 	body, ok := readStrings(r, "code", "username", "password")
 	if !ok {
 		refuse(w, http.StatusBadRequest, "bad_body", "the body must be {code, username, password}")
@@ -36,7 +43,7 @@ func (s *server) account(w http.ResponseWriter, r *http.Request, _ auth.Principa
 	case s.state.CodeStatus() != "valid":
 		refuse(w, http.StatusGone, "code_expired", "the setup code has expired")
 		return
-	case auth.ValidateUsername(username) != nil:
+	case auth.ValidateUsername(username) != nil || username != FirstUser:
 		refuse(w, http.StatusUnprocessableEntity, "username_refused", "the username is not accepted")
 		return
 	case auth.ValidatePassword(password) != nil:

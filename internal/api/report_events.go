@@ -56,13 +56,15 @@ func failedChecks(gates []byte) []string {
 }
 
 // routeOf is a decision's authorization route for the reports: direct (the owner's console or token), delegated (an
-// OK reference) or not-recorded (before 018), from the route words of authorityJSON.
+// OK reference), policy or not-recorded (before 018), from the route words of authorityJSON.
 func routeOf(d storage.StoredDecision) string {
 	switch authorityJSON(d)["route"] {
 	case "owner-console", "owner-token":
 		return "direct"
 	case "delegated-ok":
 		return "delegated"
+	case "policy":
+		return "policy"
 	}
 	return "not-recorded"
 }

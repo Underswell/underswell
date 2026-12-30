@@ -37,7 +37,7 @@ func wizardGet(ctx context.Context, env Env, path string) (int, map[string]any, 
 	return res.StatusCode, body, err
 }
 
-// wizardState reads GET /wizard/state: exactly its five keys, with values of the contract.
+// wizardState reads GET /wizard/state: its five keys, and providers when the server says them, with values of the contract.
 func wizardState(ctx context.Context, env Env) (map[string]any, error) {
 	status, body, err := wizardGet(ctx, env, "/wizard/state")
 	if err != nil {
@@ -48,8 +48,13 @@ func wizardState(ctx context.Context, env Env) (map[string]any, error) {
 		return ok && slices.Contains(values, v)
 	}
 	refusal, present := body["refusal"]
-	if status != http.StatusOK || len(body) != 5 || !present || (refusal != nil && !one("refusal", wizard.Refusals...)) ||
-		!one("mode", "wizard", "running") || !one("account", "none", "exists") || !one("code", "valid", "expired", "none") ||
+	listed, said := body["providers"]
+	keys := 5
+	if said {
+		keys = 6
+	}
+	if status != http.StatusOK || len(body) != keys || !present || said && !providerList(listed) || (refusal != nil && !one("refusal", wizard.Refusals...)) ||
+		!one("mode", "wizard", "start", "running") || !one("account", "none", "exists") || !one("code", "valid", "expired", "none") ||
 		!one("registration", "none", "pending", "refused", "registered") {
 		return nil, errWizardAnswer
 	}
@@ -73,4 +78,21 @@ func wizardPending(ctx context.Context, env Env) (request wizard.Request, found 
 	}
 	request.ID, request.Name, request.Folder = id, name, folder
 	return request, true, nil
+}
+
+// providerList says whether v is a list of distinct providers of the closed set.
+func providerList(v any) bool {
+	list, ok := v.([]any)
+	if !ok {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, e := range list {
+		name, ok := e.(string)
+		if !ok || seen[name] || !slices.Contains(wizard.Providers, name) {
+			return false
+		}
+		seen[name] = true
+	}
+	return true
 }

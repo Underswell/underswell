@@ -11,6 +11,8 @@
 //	uw-toolserver serve <sock> --open --work
 //	                             for a task: /work is laid over /project first, and commit takes the changes
 //	                             back to /work (internal/openlay)
+//	uw-toolserver serve <sock> --desk
+//	                             for a turn of Bosun: the facts to read and one answer to write (toolserver.Desk)
 //	uw-toolserver probe <sock>   connect once, ping, and print the answer (the end-to-end
 //	                             tests run it as other users to show the server refuses them)
 package main
@@ -58,7 +60,10 @@ func main() {
 			os.Exit(1)
 		}
 		srv := &toolserver.Server{Policy: toolserver.SandboxPolicy, Peer: toolserver.PeerCred, Log: os.Stderr, Open: cmd.Open}
-		if cmd.Open {
+		if cmd.Desk {
+			srv.Open, srv.Tools = true, toolserver.NewDesk() // the open mode's names, two calls behind them
+			fmt.Fprintf(os.Stderr, "tool-server listening on %s as uid=%d gid=%d, the desk\n", sock, os.Getuid(), os.Getgid())
+		} else if cmd.Open {
 			if srv.Tools, err = openTools(cmd.Work); err != nil {
 				fmt.Fprintf(os.Stderr, "tools: %v\n", err)
 				os.Exit(1)

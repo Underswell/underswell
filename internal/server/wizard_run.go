@@ -48,11 +48,28 @@ func runWizard(ctx context.Context, o Options, out io.Writer) error {
 	}
 	webui.Use(bundle) // before serving
 	addr := ln.Addr().String()
-	state := wizard.NewState(o.WizardCodeSHA256, o.WizardCodeExpires, o.WizardRefusal, time.Now)
+	state, err := wizardStateOf(o)
+	if err != nil {
+		return err
+	}
 	h, err := authweb.NewHandler(authweb.Config{Service: svc, AllowedHosts: []string{addr}, AllowedOrigins: []string{"http://" + addr},
 		Log: log, Routes: wizardRoutes(svc, state, log)})
 	if err != nil {
 		return err
 	}
 	return serve(ctx, ln, h, log)
+}
+
+// wizardStateOf is the state the flags of --wizard give.
+func wizardStateOf(o Options) (*wizard.State, error) {
+	state := wizard.NewState(o.WizardCodeSHA256, o.WizardCodeExpires, o.WizardRefusal, time.Now)
+	providers, err := wizard.ParseProviders(o.WizardProviders)
+	if err != nil {
+		return nil, err
+	}
+	state.Connected(providers)
+	if o.WizardStart {
+		state.PageOnly()
+	}
+	return state, nil
 }

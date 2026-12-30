@@ -1,0 +1,14 @@
+Underswell Bosun License
+Copyright 2026 Audeliz LLC. All rights reserved.
+
+This license covers the part of the built `underswell` program named Bosun ("Bosun"), as Audeliz LLC gives it in its release files and images. It does not cover the rest of Underswell, which has its own LICENSE.
+
+1. You may use Bosun free of charge, for any purpose, together with Underswell.
+2. You may give Bosun to others only unmodified, whole and with this text.
+3. You may not modify Bosun, make other works from it, take it apart from the program, take its source code back out of it, or use it without Underswell, except where the law allows this in spite of this sentence.
+4. You may not offer Bosun to third parties as a hosted or managed service.
+5. The parts of the program made by others keep their own licenses, and nothing here limits the rights that those licenses give you.
+6. If you break these terms, your right to use Bosun ends. It comes back if you stop within 30 days of our notice, the first time.
+7. Bosun comes as it is, without any warranty. As far as the law allows, Audeliz LLC is not liable for any damage that comes from it or from these terms.
+
+Contact: hi@underswell.ai

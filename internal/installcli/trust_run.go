@@ -37,8 +37,8 @@ func trust(ctx context.Context, std IO, env Env, rest []string) error {
 	case "pin", "pinned", "deny":
 		return pinsCommand(ctx, std, env, a)
 	}
-	if a.level == imagetrust.InsecureTransport && env.DaemonConfig == "" || a.sub != "list" && env.User == "" {
-		return errors.New("images needs the account and, for insecure-transport, the place of the daemon's daemon.json: neither is there")
+	if a.level == imagetrust.InsecureTransport && env.DaemonConfig == "" {
+		return errors.New("images needs, for insecure-transport, the place of the daemon's daemon.json: it is not there")
 	}
 	if err := env.Images.Check(); err != nil {
 		return err
@@ -57,7 +57,13 @@ func trust(ctx context.Context, std IO, env Env, rest []string) error {
 	if err := checkSchema(ctx, env); err != nil {
 		return err
 	}
-	res, err := must(ctx, env.Runner, "images "+a.sub, trustRun(env.Images, env.User, a))
+	user := ""
+	if a.sub != "list" {
+		if user, err = accountName(ctx, env); err != nil {
+			return err
+		}
+	}
+	res, err := must(ctx, env.Runner, "images "+a.sub, trustRun(env.Images, user, a))
 	if err != nil {
 		return err
 	}

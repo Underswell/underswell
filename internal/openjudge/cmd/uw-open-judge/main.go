@@ -19,6 +19,7 @@ import (
 	"underswell/internal/openjudge"
 	"underswell/internal/openlay"
 	"underswell/internal/openresult"
+	"underswell/internal/redact"
 )
 
 func main() {
@@ -49,15 +50,24 @@ func main() {
 		err = json.NewEncoder(os.Stdout).Encode(result)
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "uw-open-judge: %v\n", err)
+		failed(err)
 		os.Exit(1)
 	}
 }
 
+// say writes a line of progress. The server keeps what is written here, so it goes through the filter by shape.
+func say(line string) {
+	kept, _ := redact.Text(line)
+	fmt.Fprintln(os.Stderr, kept)
+}
+
+// failed says why no result was written: the reason can hold what a program printed.
+func failed(err error) { say("uw-open-judge: " + err.Error()) }
+
 // fromEnvironment is the judge of the container's own folders and variables.
 func fromEnvironment() openjudge.Judge {
 	return openjudge.Judge{Dirs: openlay.Dirs{Work: "/work", Project: "/project", State: "/uw"},
-		Base: os.Getenv("UW_OPEN_BASE"), On: os.Getenv(openimage.OnVariable), Say: func(line string) { fmt.Fprintln(os.Stderr, line) }}
+		Base: os.Getenv("UW_OPEN_BASE"), On: os.Getenv(openimage.OnVariable), Say: say}
 }
 
 // endAgentRuns ends what the agent's run tool left behind (openrun marks it), so that the services start afresh.

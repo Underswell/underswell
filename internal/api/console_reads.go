@@ -48,6 +48,7 @@ type readsHandler struct {
 	ops  lanesReads
 	open openAttempts
 	reps reportReads
+	bos  bosunReads
 }
 
 // find takes the reads the settled reader and the progress reader have.
@@ -56,6 +57,7 @@ func (h *readsHandler) find(settled, progress any) *readsHandler {
 	h.ops, _ = settled.(lanesReads)
 	h.open, _ = progress.(openAttempts)
 	h.reps, _ = settled.(reportReads)
+	h.bos, _ = settled.(bosunReads)
 	return h
 }
 
@@ -75,14 +77,14 @@ const (
 )
 
 func consoleReadRoutes(h *readsHandler) []authweb.Route {
-	return []authweb.Route{
+	return append([]authweb.Route{
 		{Method: http.MethodGet, Path: CatalogPath, Auth: authweb.SessionOrAnyBearer, Handle: h.catalog},
 		{Method: http.MethodGet, Path: RevisionsPath, Auth: authweb.SessionOrBearer, Handle: h.revisions},
 		{Method: http.MethodGet, Path: LanesPath, Auth: authweb.SessionOrAnyBearer, Handle: h.lanes},
 		{Method: http.MethodGet, Path: SummaryPath, Auth: authweb.SessionOrBearer, Handle: h.reportSummary},
 		{Method: http.MethodGet, Path: RecordsPath, Auth: authweb.SessionOrBearer, Handle: h.reportRecords},
 		{Method: http.MethodGet, Path: PhasesPath, Auth: authweb.SessionOrBearer, Handle: h.reportPhases},
-	}
+	}, bosunRoutes(h)...)
 }
 
 func (h *readsHandler) catalog(w http.ResponseWriter, _ *http.Request, _ auth.Principal) {

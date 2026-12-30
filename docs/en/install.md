@@ -43,17 +43,21 @@ and keeps your data.
 
 ## 3. Your account
 
-    underswell enroll
+With no project added yet, `underswell up` also starts the console's page, and its last line is an address. Open it
+and choose your password, of at least 12 characters. The user name is `underswell`. The address works once, for one
+hour; run `underswell up` again for a new one. The page then shows what is left: connect a provider and add your
+project.
 
-Run it in a terminal and type a new password twice; it is not shown. The user name is your Linux account name.
-Leave the TOTP code empty when you sign in. A console session lasts 24 hours without activity and 7 days at most.
-Use **Sign out** to end it.
+If you prefer the terminal: `underswell enroll`, and type a new password twice.
+
+An account that you already have stays, with its user name. Leave the TOTP code empty when you sign in. A console
+session lasts 24 hours without activity and 7 days at most. Use **Sign out** to end it.
 
 ## 4. The web console
 
 The console comes with the installation: the install line places it, and `underswell upgrade` takes the new one
-along. It has its own licence. It opens at `http://127.0.0.1:7421/app/` once you have added your first project
-(section 6). `underswell console` alone says which console is in use.
+along. It has its own licence. It opens at `http://127.0.0.1:7421/app/` from `underswell up`
+on, also before you add a project. `underswell console` alone says which console is in use.
 
 A release that brings no console has a simple one in English at `http://127.0.0.1:7421/console/sign-in`. These
 guides show the web console.

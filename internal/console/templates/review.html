@@ -25,7 +25,7 @@
 <pre>{{base64 .Diff}}</pre>
 {{end}}{{else}}<p>The review is incomplete: {{.Reason}}</p>
 {{end}}{{end}}{{with .Decision}}<h2>Decision</h2>
-<p>Decision <code>{{.ID}}</code>: <strong>{{outcome .Action}}</strong> by <code>{{.AccountID}}</code> at <time>{{stamp .DecidedAt}}</time></p>
+<p>Decision <code>{{.ID}}</code>: <strong>{{outcome .Action}}</strong> by {{if eq .Via "policy"}}the policy <code>{{.PolicyDigest}}</code>{{else}}<code>{{.AccountID}}</code>{{end}} at <time>{{stamp .DecidedAt}}</time></p>
 {{with .Reason}}<p>Reason: {{.}}</p>
 {{end}}{{with $.Candidate.Landing}}{{if eq .Outcome "landed"}}<p>Landed: <code>{{.FinalCommit}}</code></p>
 {{else if eq .Outcome "refused"}}<p>Refused: {{.Reason}}</p>

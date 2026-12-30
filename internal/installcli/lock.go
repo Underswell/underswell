@@ -28,15 +28,20 @@ func holdLock(dir string) (func(), error) {
 		pid, _ := io.ReadAll(f)
 		f.Close()
 		if other, ok := strings.CutSuffix(strings.TrimSpace(string(pid)), switchMark); ok {
-			return nil, fmt.Errorf("another command changes the active project or starts the application (PID %s): nothing was changed", other)
+			return nil, lockHeld(fmt.Sprintf("another command changes the active project or starts the application (PID %s): nothing was changed", other))
 		}
-		return nil, fmt.Errorf("another upgrade or rollback runs (PID %s): nothing was changed", strings.TrimSpace(string(pid)))
+		return nil, lockHeld(fmt.Sprintf("another upgrade or rollback runs (PID %s): nothing was changed", strings.TrimSpace(string(pid))))
 	}
 	if err := f.Truncate(0); err == nil {
 		f.WriteAt([]byte(strconv.Itoa(os.Getpid())+newline), 0)
 	}
 	return func() { f.Close() }, nil
 }
+
+// lockHeld is the refusal of a lock that another command holds.
+type lockHeld string
+
+func (e lockHeld) Error() string { return string(e) }
 
 // holdProject is one project's lock around a sync and an adoption, through the update of the branch.
 func holdProject(dir, name string) (func(), error) {

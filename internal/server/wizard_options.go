@@ -34,12 +34,17 @@ func parseWizard(fs *flag.FlagSet, o Options, w *WizardOptions, expires string) 
 		return err
 	}
 	switch {
+	case w.WizardStart && w.WizardRefusal != "":
+		return errors.New("--wizard-start is not taken with --wizard-refusal")
 	case (w.WizardCodeSHA256 == "") != (expires == ""):
 		return errors.New("--wizard-code-sha256 and --wizard-code-expires go together")
 	case w.WizardCodeSHA256 != "" && !codeHash.MatchString(w.WizardCodeSHA256):
 		return errors.New("--wizard-code-sha256 must be 64 lowercase hex digits")
 	case w.WizardRefusal != "" && !slices.Contains(wizard.Refusals, w.WizardRefusal):
 		return errors.New("--wizard-refusal is not a refusal of the installer")
+	}
+	if _, err := wizard.ParseProviders(w.WizardProviders); err != nil {
+		return errors.New("--wizard-providers: " + err.Error())
 	}
 	if expires != "" {
 		at, err := time.Parse(time.RFC3339, expires)

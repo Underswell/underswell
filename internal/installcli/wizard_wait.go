@@ -17,6 +17,9 @@ const (
 	wizardExpired     = "the setup code has expired and no account exists: run underswell wizard for a new link"
 )
 
+// errWizardSilent is the end of a wait that heard nothing good in time.
+var errWizardSilent = errors.New(wizardUnreachable)
+
 // pause sleeps the poll's pause, or only what is left of the deadline.
 func pause(env Env, deadline time.Time) {
 	if left := deadline.Sub(env.Now()); left > 0 {
@@ -26,19 +29,29 @@ func pause(env Env, deadline time.Time) {
 
 // wizardReady waits until the application just started answers as the wizard, before one deadline.
 func wizardReady(ctx context.Context, std IO, env Env) error {
+	_, err := modeReady(ctx, std, env, "wizard")
+	return err
+}
+
+// modeReady waits until the application just started answers in mode, before one deadline: "start" is the console's page.
+func modeReady(ctx context.Context, std IO, env Env, mode string) (account any, err error) {
 	deadline := env.Now().Add(wizardSilent)
 	for {
 		if ctx.Err() != nil {
-			return wizardInterrupted(std)
+			return nil, wizardInterrupted(std)
 		}
 		if !env.Now().Before(deadline) {
-			return errors.New(wizardUnreachable)
+			return nil, errWizardSilent
 		}
 		bounded, cancel := context.WithTimeout(ctx, deadline.Sub(env.Now()))
 		state, err := wizardState(bounded, env)
 		cancel()
-		if err == nil && state["mode"] == "wizard" && env.Now().Before(deadline) {
-			return nil
+		// An answer that was on its way when the person stopped the command is not taken.
+		if ctx.Err() != nil {
+			return nil, wizardInterrupted(std)
+		}
+		if err == nil && state["mode"] == mode && env.Now().Before(deadline) {
+			return state["account"], nil
 		}
 		pause(env, deadline)
 	}

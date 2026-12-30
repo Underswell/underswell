@@ -23,7 +23,11 @@ func applyRequest(ctx context.Context, std IO, env Env, request wizard.Request) 
 	case err != nil:
 		return refuseRequest(ctx, std, env, err)
 	}
-	if err = startDatabase(ctx, env); err == nil {
+	// Read again under the lock: a login made while the wizard ran counts.
+	if env.Images, err = withSessions(env.Images, env.StateDir); err == nil {
+		err = startDatabase(ctx, env)
+	}
+	if err == nil {
 		err = startApp(ctx, std, env, project)
 	}
 	var undelivered deliveryError

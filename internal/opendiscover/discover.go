@@ -23,7 +23,7 @@ type Network struct {
 // Box is the project's side: its containers and images.
 type Box interface {
 	Start(ctx context.Context, image, container string, n Network) error
-	Freeze(ctx context.Context, container string, cut []string) (image string, err error)
+	Freeze(ctx context.Context, container string, cut []string, asks string) (image string, err error)
 	// Kill removes the container; Stop ends it and keeps it, for work that no image holds.
 	Kill(ctx context.Context, container string)
 	Stop(ctx context.Context, container string) error
@@ -240,7 +240,8 @@ func (c Config) pass(ctx, work context.Context, r *Result, n Network, prompt str
 	if talk != "" {
 		prompt += said(talk, c.Words, promptMax-len(prompt))
 	}
-	if err := c.Agent.Work(work, c.Container, prompt); err != nil {
+	worked := c.Agent.Work(work, c.Container, prompt)
+	if err := worked; err != nil {
 		r.Problems = append(r.Problems, err.Error())
 	}
 	more := ""
@@ -253,7 +254,18 @@ func (c Config) pass(ctx, work context.Context, r *Result, n Network, prompt str
 	}
 	asked, askErr := c.Box.Ask(after, c.Container) // the turn's work is kept also when this fails
 	r.Asked = asked
-	image, err := c.Box.Freeze(after, c.Container, c.network(*r).Cut)
+	// The label is from the question in hand: no text of the project forges or hides it. A turn that failed and
+	// left none may not have heard what was said: it is not known whether the agent still asks.
+	asks := openimage.AsksNo
+	switch {
+	case askErr != nil:
+		asks = ""
+	case asked != "":
+		asks = openimage.AsksYes
+	case worked != nil:
+		asks = ""
+	}
+	image, err := c.Box.Freeze(after, c.Container, c.network(*r).Cut, asks)
 	if err != nil {
 		return keep(fmt.Errorf("keeping the project's container: %w", err))
 	}

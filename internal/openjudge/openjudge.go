@@ -102,6 +102,12 @@ func split(names, have []string) (in, out []string) {
 	return in, out
 }
 
+// text is what the asked file holds; "" when it is not read.
+func (j Judge) text(file string) string {
+	data, _ := os.ReadFile(filepath.Join(j.Dirs.Project, filepath.FromSlash(file)))
+	return string(data)
+}
+
 // Run lays the commit over the project and runs the commands. An error means that Underswell could not judge.
 func (j Judge) Run(ctx context.Context) (r openresult.Result, err error) {
 	data, err := os.ReadFile(filepath.Join(j.Dirs.State, "project.json"))
@@ -134,15 +140,22 @@ func (j Judge) Run(ctx context.Context) (r openresult.Result, err error) {
 	if !j.setup(ctx, &r) {
 		return r, ctx.Err()
 	}
-	elsewhere := false
-	if cmd := j.c.OneFor(j.Test.File); cmd == "" {
+	r.Proof = &openresult.Proof{} // from here on a command's output cannot write it: only what is counted below
+	elsewhere, asked := false, j.Test
+	if cmd := j.c.OneFor(asked.File); cmd == "" {
 		r.One = openresult.Run{Exit: 127, Output: "/uw/project.json has no test_one for " + j.Test.File}
 	} else {
 		one, cases := j.test(ctx, openimage.OneTest(cmd, j.Test.File, j.Test.Name))
 		r.One, r.Seen = counted(one), seen(cases, j.Test)
 		elsewhere = one.Counts.Elsewhere
+		r.Proof.NotBuilt = !one.Counts.Cut && notBuilt(r.One, one.Whole(), asked.File, j.text(asked.File), cases)
+		if j.evidence(one.Counts, cases) {
+			r.Proof.Named = openimage.Proven(cases, asked.File, asked.Name, false)
+		}
+		r.Proof.Retried, r.Proof.Unfit = retried(cases), j.unfit(one.Counts)
 	}
 	if j.Phase == "green" {
+		r.Proof.NotBuilt = false // it is said of the run before the change alone
 		if elsewhere && r.Seen == "passed" {
 			r.Seen = "" // any file of the project may be there: no proof of a pass, but a failure or a skip still counts
 		}
@@ -306,13 +319,22 @@ func (j *Judge) all(ctx context.Context, r *openresult.Result) error {
 	json.Unmarshal(data, &check)
 	silent, whole, shown := j.silent, false, []string{} // of test_one; a run of test_all on the change; what it shows
 	unnamed := false                                    // a pass was read where no case names the test's file
+	reported := false                                   // the last suite's counts are of the named report
+	var every, last []openimage.Case                    // of the named report: of the change's runs of the suite; of the last
+	asked := j.Test
 	run := func(cmd string) openimage.TestRun {
 		if !whole { // a check has no tests to show: its place says so, whatever the test command's text is
-			t, _ := j.d.Test(ctx, j.c, "test", cmd)
+			t, cases := j.d.Test(ctx, j.c, "test", cmd)
+			r.Proof.Retried = r.Proof.Retried || j.evidence(t.Counts, cases) && retried(cases)
 			t.Counts, t.Failures = openimage.Counts{}, nil
 			return t
 		}
 		t, cases := j.test(ctx, cmd)
+		reported, r.Proof.Retried = j.evidence(t.Counts, cases), r.Proof.Retried || retried(cases)
+		r.Proof.Unfit = r.Proof.Unfit || j.unfit(t.Counts)
+		if reported {
+			last = cases
+		}
 		if whole && !t.Counts.Read {
 			shown = append(shown, "not")
 		} else if whole {
@@ -321,7 +343,7 @@ func (j *Judge) all(ctx context.Context, r *openresult.Result) error {
 				said = "" // any file of the project may be there
 			}
 			shown = append(shown, said)
-			unnamed = unnamed || said == "passed" && len(openimage.Own(cases, j.Test.File)) == 0
+			unnamed = unnamed || said == "passed" && len(openimage.Own(cases, asked.File)) == 0
 		}
 		return t
 	}
@@ -347,7 +369,11 @@ func (j *Judge) all(ctx context.Context, r *openresult.Result) error {
 	}
 	var suspects []suspect
 	for i, cmd := range append(slices.Clone(j.c.TestAll), j.c.Checks...) {
-		whole = i < len(j.c.TestAll)
+		if whole = i < len(j.c.TestAll); whole {
+			r.Proof.Suites++
+		} else {
+			r.Proof.Checks++
+		}
 		var then openimage.TestRun
 		at := slices.IndexFunc(check.Tests, func(t openimage.TestRun) bool { return whole && t.Cmd == cmd })
 		if at >= 0 {
@@ -357,9 +383,16 @@ func (j *Judge) all(ctx context.Context, r *openresult.Result) error {
 		}
 		if why := tooLong(then); why != "" {
 			r.Notes = append(r.Notes, "not run at each change: "+cmd+" ("+why+")")
+			if r.Proof.Left++; !whole {
+				r.Proof.LeftChecks++
+			}
 			continue
 		}
 		now := run(cmd)
+		if whole && reported {
+			r.Proof.Reported++
+			every = append(every, last...) // not of the second run, nor of the one before the change
+		}
 		r.All = append(r.All, counted(now))
 		if !failed(now) {
 			continue
@@ -402,7 +435,13 @@ func (j *Judge) all(ctx context.Context, r *openresult.Result) error {
 		}
 		suspects = append(suspects, suspect{cmd, now, persist, why, whole})
 	}
-	if silent && slices.Contains(shown, "passed") && !slices.Contains(shown, "not") {
+	fallback := silent && slices.Contains(shown, "passed") && !slices.Contains(shown, "not")
+	if said := openimage.Proven(every, asked.File, asked.Name, fallback); fallback {
+		r.Proof.Named = said
+	} else if said != "" && said != "passed" {
+		r.Proof.Named = "ambiguous" // the whole run contradicts what the named case alone told
+	}
+	if fallback {
 		r.One.Exit, r.Seen = 0, "passed"
 		r.Notes = append(r.Notes, "test_one wrote no report; the report of test_all shows that the test passed")
 		if unnamed {

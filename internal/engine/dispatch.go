@@ -174,6 +174,7 @@ func (e *Engine) background(run context.Context, a *attempt, s *slot) Submitted 
 		defer s.release()
 		out, err := e.workflow(run, a.task, a)
 		s.free()
+		e.work.Delete(a.task.ID)
 		done <- Result{Outcome: out, Err: err}
 		e.wake()
 	}()

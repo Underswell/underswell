@@ -27,9 +27,13 @@ type State struct {
 	hash    string
 	expires time.Time
 	refusal string
-	pending *Request
-	now     func() time.Time
-	random  io.Reader
+	// providers are the connected ones the installer named at the start; they do not change while the server runs.
+	providers []string
+	// pageOnly is the server of the console's page: no installer waits, so nothing is recorded or created.
+	pageOnly bool
+	pending  *Request
+	now      func() time.Time
+	random   io.Reader
 }
 
 // NewState is the state of a server started with the code's hash and expiry ("" and zero: no code) and the installer's last

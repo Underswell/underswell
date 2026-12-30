@@ -21,6 +21,7 @@ type Counts struct {
 	Cut                    bool `json:",omitempty"` // the report at the place that project.json names cannot be read to its end
 	Short                  bool `json:",omitempty"` // it ends before its end
 	Elsewhere              bool `json:",omitempty"` // read at another place than the one that project.json names
+	Unfit                  bool `json:",omitempty"` // a suite declares totals that its own cases do not have
 }
 
 // String says the counts in words.
@@ -44,6 +45,9 @@ var (
 	number      = regexp.MustCompile(`(\d+) (passed|passing|failed|failing|errors?|skipped|pending|ignored|total|tests?\b|examples|runs\b)|(Tests run|Tests|Failures|Errors|Skipped|Passed|Failed|Total):\s+(\d+)(?:[,.]|\s*$| -)|(\d+) (failures?)`)
 )
 
+// declared is the total of cases, as a suite of a report and some summary lines name it.
+const declared = "tests"
+
 // summary adds up the summary lines of an output.
 func summary(output string) (c Counts) {
 	for _, line := range strings.Split(ansi.ReplaceAllString(output, ""), "\n") {
@@ -58,7 +62,7 @@ func summary(output string) (c Counts) {
 		}
 		failed := n["failed"] + n["failing"] + n["failures"] + n["failure"] + n["error"] + n["errors"]
 		skipped := n["skipped"] + n["pending"] + n["ignored"]
-		total := max(n["total"], n["tests run"], n["tests"], n["test"], n["examples"], n["runs"], n["passed"]+n["passing"]+failed+skipped)
+		total := max(n["total"], n["tests run"], n[declared], n["test"], n["examples"], n["runs"], n["passed"]+n["passing"]+failed+skipped)
 		c = Counts{Total: c.Total + total, Failed: c.Failed + failed, Skipped: c.Skipped + skipped, Read: c.Read || len(n) > 0 || strings.Contains(line, "no tests ran")}
 	}
 	return c
@@ -67,7 +71,9 @@ func summary(output string) (c Counts) {
 // Case is one test of a JUnit report.
 type Case struct {
 	Class, Name     string
+	File, Suite     string // what else the report says of where it is
 	Failed, Skipped bool
+	Retried         bool // the report says that it was run again
 }
 
 // ID is the name by which a failure is remembered.
@@ -80,7 +86,7 @@ func (c Case) ID() string {
 
 // cases reads the cases of one JUnit report. whole is false when it cannot be read to its end.
 func cases(data string) (all []Case, whole bool) {
-	d := xmlDecoder(data)
+	d, suite := xmlDecoder(data), ""
 	for {
 		t, err := d.Token()
 		if err != nil {
@@ -88,14 +94,22 @@ func cases(data string) (all []Case, whole bool) {
 		}
 		if e, ok := t.(xml.StartElement); ok {
 			switch e.Name.Local {
+			case "testsuite":
+				for _, a := range e.Attr {
+					if a.Name.Local == "name" {
+						suite = a.Value
+					}
+				}
 			case "testcase":
-				var c Case
+				c := Case{Suite: suite}
 				for _, a := range e.Attr {
 					switch a.Name.Local {
 					case "classname":
 						c.Class = a.Value
 					case "name":
 						c.Name = a.Value
+					case "file":
+						c.File = a.Value
 					case "status", "result": // GoogleTest's words for a test that did not run
 						c.Skipped = c.Skipped || slices.Contains([]string{"notrun", "disabled", "suppressed", "skipped"}, a.Value)
 					}
@@ -104,6 +118,10 @@ func cases(data string) (all []Case, whole bool) {
 			case "failure", "error":
 				if len(all) > 0 {
 					all[len(all)-1].Failed = true
+				}
+			case "flakyFailure", "flakyError", "rerunFailure", "rerunError":
+				if len(all) > 0 {
+					all[len(all)-1].Retried = true
 				}
 			case "skipped":
 				if len(all) > 0 {
@@ -242,7 +260,7 @@ func (d Docker) count(ctx context.Context, container, report, output string) (Co
 				if !whole {
 					return Counts{Cut: place == report, Short: place == report && short(f.data)}, nil
 				}
-				c = Counts{Total: c.Total + one.Total, Failed: c.Failed + one.Failed, Skipped: c.Skipped + one.Skipped, Read: c.Read || one.Read}
+				c = Counts{Total: c.Total + one.Total, Failed: c.Failed + one.Failed, Skipped: c.Skipped + one.Skipped, Read: c.Read || one.Read, Unfit: c.Unfit || !agrees(f.data)}
 				found, _ := cases(f.data)
 				all = append(all, found...)
 			}

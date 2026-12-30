@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"underswell/internal/openimage"
@@ -14,6 +15,9 @@ import (
 const projectlessRefusal = "this installation has no registered project: an upgrade or rollback of it is not supported: " +
 	"nothing was changed; next: finish the setup wizard (underswell wizard) or underswell project add [NAME] FOLDER, or reinstall; " +
 	"if a project was registered, run with the XDG_STATE_HOME that project add ran with"
+
+// listedContainer is the whole answer of a listing that names one container or none, by its full ID.
+var listedContainer = regexp.MustCompile("^(?:[0-9a-f]{64}\n?)?$")
 
 // hasOpenImages says whether the daemon shows an open project; a daemon that does not answer shows none.
 func hasOpenImages(ctx context.Context, env Env) bool {
@@ -53,12 +57,18 @@ func upgradeProjectless(ctx context.Context, std IO, env Env, target string) (er
 	defer unlock()
 	env.unlockWizard = unlock
 	env.locked = true // upgrade holds the lock
-	// No project is registered here, so an application that the daemon has is one this state folder does not know.
-	apps, err := must(ctx, env.Runner, "look for an application", docker("ps", "--all", "--quiet", "--filter=name=^/?"+appContainer+"$"))
+	// No project is registered here, so an application that the daemon has is the console's page, or one this state
+	// folder does not know.
+	apps, err := must(ctx, env.Runner, "look for an application", docker("ps", "--all", "--no-trunc", "--quiet", "--filter=name=^/?"+appContainer+"$"))
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(apps.Stdout) != "" {
+	// The role is asked of, and the stop is given to, this ID: the name may be another container by then.
+	if !listedContainer.MatchString(apps.Stdout) {
+		return errors.New("the daemon's answer about the application is not understood")
+	}
+	page := strings.TrimSpace(apps.Stdout)
+	if page != "" && !roleIsWizard(ctx, env, page) {
 		return errors.New("this daemon runs the application of a project that is not registered in this state folder: nothing was changed; " +
 			"next: run with the XDG_STATE_HOME that project add ran with")
 	}
@@ -76,6 +86,12 @@ func upgradeProjectless(ctx context.Context, std IO, env Env, target string) (er
 	if u.n > schema {
 		return fmt.Errorf("the database is at %d, which is newer than the %d of this release: nothing was changed; "+
 			"next: underswell upgrade to the release that migrated it, or to a newer one", u.n, schema)
+	}
+	// The page must not hold the database while it is migrated; up starts it again, of this release.
+	if page != "" {
+		if _, err := must(ctx, env.Runner, "stop the console's page", docker("stop", "-t", stopGrace, page)); err != nil {
+			return err
+		}
 	}
 	linked := false
 	defer func() { // every cut up to the switch of the command: the same command goes on
@@ -115,5 +131,6 @@ func upgradeProjectless(ctx context.Context, std IO, env Env, target string) (er
 		return err
 	}
 	env.Terminal = nil // an upgrade never goes on into the setup wizard
+	env.upgrading = true
 	return up(ctx, std, env)
 }

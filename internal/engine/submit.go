@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"underswell/internal/product"
 	"underswell/internal/sandbox"
@@ -21,6 +22,8 @@ type Submission struct {
 	ProductInput                                            []byte
 	// Entry is the Planner sequencer's entry try, nil for any other task.
 	Entry *storage.PlanEntry
+	// Work is the item of Bosun's list that the task is for, nil for any other task.
+	Work *BosunWork
 }
 
 // ErrBadInput is a submission whose product input the product refuses: no task and no attempt are
@@ -161,26 +164,42 @@ func (e *Engine) Submit(ctx, run context.Context, s Submission) (Submitted, erro
 	if err != nil {
 		return Submitted{}, err
 	}
+	// Both holds are given back at every end, also a panic; the slot passes to the workflow when it starts.
+	started := false
+	defer func() {
+		if !started {
+			hold.release()
+		}
+	}()
 	unhold, err := e.holdTarget(s)
 	if err != nil {
-		hold.release()
 		return Submitted{}, err
 	}
+	unhold = sync.OnceFunc(unhold)
+	defer unhold()
 	if s.fromVolume() {
 		if err := e.readTarget(ctx, s); err != nil {
-			unhold()
-			hold.release()
 			return Submitted{}, err
 		}
 	}
 	taskID, attemptID, err := e.storeTask(ctx, s, hold.n)
 	unhold()
 	if err != nil {
-		hold.release()
+		if errors.Is(err, ErrWorkUnknown) {
+			e.keepLost(*s.Work, hold)
+			started = true
+		}
+		if errors.Is(err, errAnswerLost) { // nothing runs: the slot is free before the wake
+			hold.release()
+			started = true
+			e.wake()
+		}
 		return Submitted{}, fmt.Errorf("engine: create task and open attempt: %w", err)
 	}
 	a := &attempt{id: attemptID, step: 1, task: Task{ID: taskID, ProjectDir: s.ProjectDir, ProjectVolume: s.ProjectVolume, TargetRef: s.TargetRef, BaseCommit: s.BaseCommit, Instruction: s.Instruction, ProductInput: s.ProductInput, Landing: s.fromVolume(), base: s.BaseCommit, slot: hold.n, project: s.Project}, prod: p}
-	return e.background(run, a, hold), nil
+	sub := e.background(run, a, hold)
+	started = true
+	return sub, nil
 }
 
 // products is the set a task's product is selected from: the configured set, or the one configured

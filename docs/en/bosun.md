@@ -4,15 +4,15 @@
 
 [Español](../es/bosun.md)
 
-> Bosun is being built now, by Underswell itself. It comes in the next version.
-> This page tells what its first version will do, and nothing that it will not.
+> To try it step by step: [First steps with Bosun](first-steps-bosun.md).
+> This page tells what its first version does.
 
 On a ship, the bosun is the person who keeps the crew working and the deck in order while the captain decides
 where to go. In Underswell you are the captain.
 
 ## What it does
 
-You write to Bosun in the console, in your own words, in English or Spanish:
+You write to Bosun in the web console, in your own words, in English or Spanish:
 
 > Add a search by name, and then let me export the list to a file.
 
@@ -31,7 +31,7 @@ Bosun does not guess about what is yours to decide. It asks, for example, when:
 
 - a test is not proved: it was skipped, it failed only once, or it already failed before;
 - a change looks like it holds a password or a key;
-- a change touches what your project runs on a server by itself (its CI);
+- a change touches what your project runs on a server by itself (its CI: GitHub Actions or GitLab);
 - two tasks in a row did not work out;
 - something could not be recovered afterwards.
 
@@ -49,12 +49,12 @@ There are no forms to fill in.
 | Lands by itself what is green and can be undone | yes | "Ask me before landing anything" |
 | Starts again what the network cut | 1 time | "Do not try again by yourself" |
 | Stops and asks after tasks put aside in a row | after 2 | "Stop after 3 tasks put aside in a row" |
-| Stops a helper that takes too long | 60 minutes | "Stop a helper after 45 minutes" |
+| Stops a helper that takes too long | 60 minutes | The time does not change in this version |
 | One report while something happens | every 30 minutes | "Report every hour" |
 | Decides what can be undone, then tells you | yes | "Ask me about anything with the database" |
 
 You can also give it a rule of your own: "Never touch the payments folder without me."
-Not sure what you changed? Ask: "What did I change?" And to go back: "Put it back."
+Not sure what you changed? Ask: "What did I change?" And to take a rule away, say which one: "Take away the rule of asking me before landing."
 
 ## Always on
 
@@ -71,7 +71,7 @@ before landing, and a failure is a failure, even if the command says that it wen
 ## What the first version does not do
 
 - It does not push to GitHub or to any other server. Your changes stay in the project on your computer.
-- It sends no mail and no messages. You talk with it in the console.
+- It sends no mail and no messages. You talk with it in the web console.
 - It works on its own list, one task at a time. The plans that you make in Underswell stay in your hands.
 - It does not promise code without defects. It shows you what was proved, and what was not.
 

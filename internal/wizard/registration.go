@@ -16,6 +16,9 @@ const maxFolder = 4096
 // register records the first account's registration request; the host installer applies it. The server reads and
 // writes nothing of the folder.
 func (s *server) register(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	if s.refusePageOnly(w, noInstallerProject) {
+		return
+	}
 	if !p.First {
 		refuse(w, http.StatusForbidden, "not_first_account", "only the first account registers the project")
 		return

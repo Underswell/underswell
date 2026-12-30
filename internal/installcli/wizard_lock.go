@@ -50,3 +50,13 @@ func holdWizardLock(dir string, exclusive bool) (func(), error) {
 	}
 	return func() { f.Close() }, nil
 }
+
+// wizardHolds says whether underswell wizard runs: its lock cannot be shared. It creates nothing.
+func wizardHolds(env Env) bool {
+	f, err := os.Open(filepath.Join(env.StateDir, wizardLockName))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	return errors.Is(syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB), syscall.EWOULDBLOCK)
+}

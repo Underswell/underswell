@@ -28,10 +28,15 @@ func checkSchema(ctx context.Context, env Env) error {
 		next = "underswell rollback"
 	}
 	if n != schema {
-		return fmt.Errorf("the database is at %d, this release runs on %d: nothing was started; next: %s", n, schema, next)
+		return otherSchema(fmt.Sprintf("the database is at %d, this release runs on %d: nothing was started; next: %s", n, schema, next))
 	}
 	return nil
 }
+
+// otherSchema is checkSchema's refusal: its next step is the only thing to do.
+type otherSchema string
+
+func (e otherSchema) Error() string { return string(e) }
 
 // readDBVersion is the database's version, the last migration applied to it.
 func readDBVersion(ctx context.Context, env Env) (int, error) {

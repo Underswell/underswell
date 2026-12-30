@@ -91,6 +91,21 @@ const Uncompared = "not compared with the earlier commit: this project runs on a
 // the judge's own, not one of the command. A note for the same reason.
 const NoCase = "the command ended with 0 and no report shows that a case ran"
 
+// Proof is what the judge counted of how much a run can prove. A result without it is not known.
+type Proof struct {
+	// NotBuilt: before the change the command ended by itself, no case passed or was skipped, and the output points at
+	// a line of the new case's own file. That text comes from the project: it never stands for a pass.
+	NotBuilt             bool
+	Suites, Checks, Left int  // the commands of the whole run, of its two kinds, and how many of both were not run
+	LeftChecks           int  `json:",omitempty"` // how many of Left are checks
+	Unfit                bool `json:",omitempty"` // a report declares totals that its cases do not have
+	// Named is what a report of this run, at the place that project.json names, tells of the case by name: "failed",
+	// "passed", "ambiguous" (it may be another one) or "". Reported counts the suites counted from such a report.
+	Named    string
+	Reported int
+	Retried  bool // a report says that a case was run again
+}
+
 type Result struct {
 	Test                         Test
 	Phase                        string // "red" or "green"
@@ -99,6 +114,7 @@ type Result struct {
 	Seen                         string   // Seen: "failed", "passed", "skipped" (every case of One that fits the name, with the change) or "" (none of these)
 	All                          []Run    // test_all then checks; empty in "red"
 	Before, Flaky, Broken, Notes []string // failed before too; a failure of the first run that the second did not confirm (a name, or a command and its status); new failures; sentences for the user
+	Proof                        *Proof   `json:",omitempty"`
 }
 
 // Parse splits "file::name" at the first "::", for a name in Rust, pytest or Ruby may hold more of them; ok

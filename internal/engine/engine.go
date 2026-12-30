@@ -241,11 +241,11 @@ type Engine struct {
 
 	startOnce sync.Once
 	startErr  error
-	unknown   []string // labelled attempts that are not open in this database (reported, never removed)
+	unknown   []string  // labelled attempts that are not open in this database (reported, never removed)
+	work      workTasks // the work items' tasks that run here, and their creates that are not settled
 	locked    atomic.Bool
 	binary    string // the engine binary's digest, read once by start; "" until then
-	// startStep is the product's start step resolved against the owner's list, or nil when the product
-	// has none.
+	// startStep is the product's start step resolved against the owner's list; nil: none.
 	startStep *product.StartSpec
 
 	// Lifecycle: the exclusion lasts as long as the engine can touch anything. Start and Run are
@@ -728,7 +728,7 @@ func (e *Engine) recoverOne(ctx context.Context, o OpenAttempt) error {
 	if err := e.cfg.Sandboxes.DestroySnapshot(ctx, o.ID); err != nil {
 		return err
 	}
-	st := storage.Settlement{AttemptID: o.ID, TaskID: o.TaskID, Model: e.orphanModel(ctx, o.ID), Status: "errored", Reason: orphanReason}
+	st := storage.Settlement{AttemptID: o.ID, TaskID: o.TaskID, Model: e.orphanModel(ctx, o.ID), Status: "errored", Reason: orphanReason, Cause: causeRestart}
 	if err := e.cfg.Store.Settle(ctx, st); err != nil {
 		return fmt.Errorf("close it as errored: %w", err)
 	}
@@ -751,7 +751,7 @@ func (e *Engine) execute(ctx context.Context, a *attempt) {
 		{"toolchain record", e.recordToolchain}, {"installed runner", e.checkRunner}, {"observer pin", e.buildPin}, {"start tree", e.recordStartTree}, {"brief", e.recordBrief}, {"identity", e.startIdentity}, {"follow", e.follow},
 	} {
 		if err := step.do(ctx, a); err != nil {
-			a.problem("%s: %v", step.name, err)
+			a.setUpFailed(ctx, step.name, err)
 			return
 		}
 	}
@@ -1127,7 +1127,7 @@ func (e *Engine) settle(ctx context.Context, a *attempt) (Outcome, error) {
 	if a.task.rebuild != nil {
 		model = storage.RebuildModel // no model ran: the verifier's rebuild model check
 	}
-	st := storage.Settlement{AttemptID: a.id, TaskID: a.task.ID, Model: model, Status: status, Reason: a.reason, FinalCommit: a.finalCommit}
+	st := storage.Settlement{AttemptID: a.id, TaskID: a.task.ID, Model: model, Status: status, Reason: a.reason, FinalCommit: a.finalCommit, Cause: a.cause()}
 	if r := a.verdict.Result; r != nil {
 		st.Usage = r.Usage
 	}

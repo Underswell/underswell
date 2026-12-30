@@ -4,15 +4,15 @@
 
 [English](../en/bosun.md)
 
-> Bosun se está construyendo ahora mismo, con el propio Underswell. Llega en la próxima versión.
-> Esta página cuenta lo que hará su primera versión, y nada que no vaya a hacer.
+> Para probarlo paso a paso: [Primeros pasos con Bosun](first-steps-bosun.md).
+> Esta página cuenta lo que hace su primera versión.
 
 En un barco, el *bosun* (el contramaestre) es quien mantiene a la tripulación trabajando y la cubierta en orden
 mientras el capitán decide el rumbo. En Underswell, el capitán es usted.
 
 ## Qué hace
 
-Usted le escribe a Bosun en la consola, con sus palabras, en español o en inglés:
+Usted le escribe a Bosun en la consola web, con sus palabras, en español o en inglés:
 
 > Agregue una búsqueda por nombre y después déjeme exportar la lista a un archivo.
 
@@ -31,7 +31,7 @@ Bosun no adivina lo que le toca decidir a usted. Le pregunta, por ejemplo, cuand
 
 - una prueba no demuestra lo que debía: se omitió, falló una sola vez o ya fallaba antes;
 - un cambio parece contener una contraseña o una clave;
-- un cambio toca lo que su proyecto ejecuta solo en un servidor (su CI);
+- un cambio toca lo que su proyecto ejecuta solo en un servidor (su CI: GitHub Actions o GitLab);
 - dos tareas seguidas no salieron bien;
 - algo no se podría recuperar después.
 
@@ -49,12 +49,12 @@ No hay formularios que llenar.
 | Incorpora solo lo que sale en verde y se puede deshacer | sí | «Pregúnteme antes de incorporar algo» |
 | Vuelve a empezar lo que la red cortó | 1 vez | «No vuelva a intentar por su cuenta» |
 | Se detiene y pregunta tras varias tareas apartadas seguidas | tras 2 | «Deténgase tras 3 tareas apartadas seguidas» |
-| Detiene a un ayudante que tarda demasiado | 60 minutos | «Detenga a un ayudante a los 45 minutos» |
+| Detiene a un ayudante que tarda demasiado | 60 minutos | El tiempo no cambia en esta versión |
 | Un informe mientras pasa algo | cada 30 minutos | «Informe cada hora» |
 | Decide lo que se puede deshacer y luego le avisa | sí | «Pregúnteme todo lo que toque la base de datos» |
 
 También puede darle una regla suya: «No toque nunca la carpeta de pagos sin mí».
-¿No recuerda qué cambió? Pregúntele: «¿Qué cambié?». Y para volver atrás: «Déjelo como estaba».
+¿No recuerda qué cambió? Pregúntele: «¿Qué cambié?». Y para quitar una regla, dígale cuál: «Quite la regla de preguntarme antes de incorporar».
 
 ## Siempre activas
 
@@ -71,7 +71,7 @@ pruebas se corren antes de incorporar, y una falla es una falla, aunque el coman
 ## Lo que la primera versión no hace
 
 - No envía nada a GitHub ni a ningún otro servidor. Sus cambios quedan en el proyecto, en su computadora.
-- No manda correos ni mensajes. Usted conversa con él en la consola.
+- No manda correos ni mensajes. Usted conversa con él en la consola web.
 - Trabaja con su propia lista, una tarea a la vez. Los planes que usted hace en Underswell siguen en sus manos.
 - No promete código sin errores. Le muestra lo que quedó demostrado y lo que no.
 

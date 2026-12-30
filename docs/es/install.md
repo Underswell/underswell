@@ -44,17 +44,21 @@ quiera: no crea nada dos veces y conserva sus datos.
 
 ## 3. Su cuenta
 
-    underswell enroll
+Mientras no haya agregado un proyecto, `underswell up` arranca además la página de la consola, y su última línea es
+una dirección. Ábrala y elija su contraseña, de al menos 12 caracteres. El usuario es `underswell`. La dirección
+sirve una sola vez, durante una hora; ejecute otra vez `underswell up` para tener una nueva. La página muestra
+después lo que falta: conectar un proveedor y agregar su proyecto.
 
-Ejecútelo en una terminal y escriba dos veces una contraseña nueva; no se ve al escribir. El nombre de usuario
-es el de su cuenta de Linux. Al entrar, deje vacío el código TOTP. La sesión de la consola dura 24 horas sin
-actividad y 7 días como máximo. Para cerrarla use **Cerrar sesión**.
+Si prefiere la terminal: `underswell enroll`, y escriba dos veces una contraseña nueva.
+
+La cuenta que usted ya tenga se conserva, con su nombre de usuario. Al entrar, deje vacío el código TOTP. La sesión
+de la consola dura 24 horas sin actividad y 7 días como máximo. Para cerrarla use **Cerrar sesión**.
 
 ## 4. La consola web
 
 La consola viene con la instalación: la línea de instalación la coloca, y `underswell upgrade` trae la nueva.
-Tiene su propia licencia. Se abre en `http://127.0.0.1:7421/app/` cuando ya agregó su primer proyecto
-(sección 6). `underswell console`, sin nada más, dice qué consola está en uso.
+Tiene su propia licencia. Se abre en `http://127.0.0.1:7421/app/` desde
+`underswell up`, también antes de agregar un proyecto. `underswell console`, sin nada más, dice qué consola está en uso.
 
 Una versión que no trae consola tiene una sencilla en inglés en `http://127.0.0.1:7421/console/sign-in`. Estas
 guías muestran la consola web.

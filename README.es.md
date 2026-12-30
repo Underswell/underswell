@@ -25,7 +25,7 @@ que pasarán los de usted.
 Que las comprobaciones pasen solo quiere decir eso: que pasaron. No significa que el cambio no tenga errores.
 Léalo.
 
-## Conozca a Bosun, lo próximo que llega
+## Conozca a Bosun
 
 **Usted duerme. Bosun mantiene el trabajo en marcha.**
 
@@ -33,8 +33,10 @@ Dígale a Bosun lo que quiere, con sus palabras. Él lo convierte en tareas pequ
 incorpora lo que quedó demostrado y se puede deshacer, y le pregunta solo lo que le toca decidir a usted. Su manera
 de trabajar se cambia conversando con él, no llenando formularios.
 
-Bosun se está construyendo ahora mismo, con el propio Underswell, y llega en la próxima versión.
-[Conozca a Bosun](docs/es/bosun.md).
+[Conozca a Bosun](docs/es/bosun.md) · [Primeros pasos con Bosun](docs/es/first-steps-bosun.md)
+
+Bosun es gratis y viene en las imágenes oficiales. Su código no está en este repositorio; lo que usted construya
+desde aquí funciona sin él.
 
 ## Qué necesita
 
@@ -65,12 +67,12 @@ proyecto de ejemplo.
 Si ya tiene un proyecto (en una Mac, en una ventana nueva de Terminal y con el proyecto dentro de su carpeta personal):
 
     underswell up
-    underswell enroll
     underswell login claude
     underswell project add --open mi-proyecto /ruta/de/mi-proyecto
 
+`underswell up` muestra una dirección: ábrala y elija su contraseña (en la terminal: `underswell enroll`).
 Para usar ChatGPT, escriba `login codex`; para usar OpenCode con su clave, `login opencode`. La consola web viene
-con la instalación y se abre en `http://127.0.0.1:7421/app/` cuando ya hay un proyecto.
+con la instalación, en `http://127.0.0.1:7421/app/`.
 
 ## Modo abierto
 
@@ -102,12 +104,16 @@ Underswell tiene el **código fuente disponible** (source available) bajo la Ela
 adaptarlo para su propio trabajo. Para ofrecerlo a otros como servicio alojado o administrado se necesita un
 permiso aparte. Los términos exactos están en [LICENSE](LICENSE).
 
+La consola web y Bosun son gratis y cerrados; cada uno tiene su propia licencia corta
+([BOSUN-LICENSE.txt](BOSUN-LICENSE.txt); la de la consola va con cada versión).
+
 ## Guías
 
 - [Instalar, actualizar y quitar](docs/es/install.md)
 - [Windows (WSL2)](docs/es/windows.md)
 - [Mac con chip de Apple](docs/es/mac.md)
-- [Conozca a Bosun, lo próximo que llega](docs/es/bosun.md)
+- [Conozca a Bosun](docs/es/bosun.md)
+- [Primeros pasos con Bosun](docs/es/first-steps-bosun.md)
 - [Primeros pasos con la consola: dos ejemplos en Python](docs/es/first-steps-python.md)
 - [Escribir una tarea](docs/es/writing-a-task.md)
 - [Ejecutar el proyecto en otra máquina](docs/es/prepare-a-machine.md)

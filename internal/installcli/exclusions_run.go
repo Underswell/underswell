@@ -24,15 +24,12 @@ func exclusionsRun(m Images, user, project, sub string, c Command) Cmd {
 }
 
 // exclusionsCommand runs project exclude and project exclusions on an installed machine with the database at the release's
-// schema. The command is the first account's, a list too (env.User, as enroll), the way host; the project is the named one or the
-// registered one.
+// schema. The command is the first account's, a list too, by the name the database holds for it, the way host; the project
+// is the named one or the registered one.
 func exclusionsCommand(ctx context.Context, std IO, env Env, c Command) error {
 	sub := map[string]string{"": "add", "--remove": "remove", "--clear": "clear"}[c.Flag]
 	if c.Name == "project exclusions" {
 		sub = "list"
-	}
-	if env.User == "" {
-		return errors.New("project exclude and project exclusions need the account's name, which names the first console account: it is not there")
 	}
 	project := c.Project
 	if project == "" {
@@ -62,7 +59,11 @@ func exclusionsCommand(ctx context.Context, std IO, env Env, c Command) error {
 	if err := checkSchema(ctx, env); err != nil {
 		return err
 	}
-	res, err := must(ctx, env.Runner, "project exclusions "+sub, exclusionsRun(env.Images, env.User, project, sub, c))
+	user, err := accountName(ctx, env)
+	if err != nil {
+		return err
+	}
+	res, err := must(ctx, env.Runner, "project exclusions "+sub, exclusionsRun(env.Images, user, project, sub, c))
 	if err != nil {
 		return err
 	}

@@ -22,15 +22,22 @@ falta saber Linux: una línea lo instala, y se usa desde Terminal y desde el nav
 
 Si algo se detiene, lea las últimas líneas y pegue otra vez la misma línea.
 
-## 2. Su cuenta y su proveedor
+## 2. Su contraseña y su proveedor
 
 Abra una ventana nueva de Terminal:
 
-    underswell enroll
+    underswell up
+
+Abra en el navegador la dirección que muestra al final y elija su contraseña. El usuario es `underswell`. Esa
+dirección sirve una sola vez, durante una hora: `underswell up` da una nueva. La página muestra después los pasos que
+faltan y sus comandos. Si prefiere la terminal, `underswell enroll` crea la cuenta.
+
+Conecte su proveedor:
+
     underswell login claude
 
-`enroll` pide una contraseña nueva; al escribir no se ve nada. `login` muestra una dirección: ábrala en el
-navegador y siga los pasos. Para ChatGPT escriba `underswell login codex`; para OpenCode, `underswell login opencode`.
+`login` muestra una dirección: ábrala en el navegador y siga los pasos. Para ChatGPT escriba
+`underswell login codex`; para OpenCode, `underswell login opencode`.
 
 ## 3. Su proyecto
 
@@ -46,11 +53,13 @@ ejemplo en otro disco, compártala antes (la máquina se reinicia):
 ## 4. La consola
 
 Abra la dirección que el instalador mostró al final, normalmente http://127.0.0.1:7421/app/ (termina en
-`/console/sign-in` si la versión no trajo consola). La consola se abre cuando ya agregó su primer proyecto. El usuario
+`/console/sign-in` si la versión no trajo consola). El usuario
 es `underswell`, con la contraseña del paso 2.
 
 ## Conviene saber
 
+- Para actualizar, ejecute otra vez la línea del paso 1. Coloca la versión nueva al lado de la suya y, al final,
+  dice qué escribir: `underswell upgrade VERSION`.
 - Después de reiniciar, entre en su sesión y espere unos dos minutos: Underswell vuelve solo.
 - En el disco habitual de la Mac `Case.txt` y `case.txt` son el mismo archivo: un proyecto con los dos muestra uno.
 

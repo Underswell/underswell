@@ -67,6 +67,10 @@ func login(ctx context.Context, std IO, env Env, name string, slot int) error {
 		return err
 	}
 	if !usable {
+		// The page must not keep the tick of a session that is not usable any more.
+		if _, registered, err := LoadRegistration(env.StateDir); err == nil && !registered && slot <= 1 {
+			refreshPage(ctx, std, env)
+		}
 		return errors.New("the " + name + " session is not usable: the vendor's status check did not pass; run " + loginLine(name, slot) + " again")
 	}
 	fmt.Fprintln(std.Stdout, "connected:", name+": the vendor's status check passed; the session is in the volume", p.Volume)

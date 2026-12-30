@@ -344,11 +344,18 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request, p auth.Principa
 	}
 }
 
-// recordDecision is the one decision path of the JSON route and the console: the checks before
-// any write, the one writer as p with p's route (migration 018), and the settled read of the result. It returns
+// recordDecision is the decision path of the JSON route and the console: writeDecision as p, with p's
+// route (migration 018).
+func (h *handler) recordDecision(ctx context.Context, p auth.Principal, id string, req DecisionRequest) (storage.StoredDecision, error) {
+	via, kind := authorityOf(p)
+	return h.writeDecision(ctx, id, req, storage.Decision{AccountID: p.AccountID, Via: via, TokenKind: kind})
+}
+
+// writeDecision is the one decision path, the policy's too: the checks before any write, the one
+// writer as by (the account and the route) and the settled read of the result. It returns
 // ErrUnknown for a malformed task id, an *InvalidDecision, a *DecisionConflict, a
 // *DecisionRefused, or another failure whose text must not be shown.
-func (h *handler) recordDecision(ctx context.Context, p auth.Principal, id string, req DecisionRequest) (storage.StoredDecision, error) {
+func (h *handler) writeDecision(ctx context.Context, id string, req DecisionRequest, by storage.Decision) (storage.StoredDecision, error) {
 	if !uuid.MatchString(id) {
 		return storage.StoredDecision{}, ErrUnknown
 	}
@@ -359,12 +366,12 @@ func (h *handler) recordDecision(ctx context.Context, p auth.Principal, id strin
 		return storage.StoredDecision{}, err
 	}
 	b := req.Binding
-	via, kind := authorityOf(p)
 	stored, err := h.decisions.Write(ctx, storage.Decision{
 		TaskID: id, AttemptID: b.AttemptID, FinalCommit: b.FinalCommit, VerdictRevision: b.VerdictRevision,
 		EvidenceDigest: b.EvidenceDigest, SnapshotDigest: b.SnapshotDigest, Repository: b.TargetRepository, Ref: b.TargetRef,
-		ExpectedOld: b.ExpectedOld, ReviewDigest: b.ReviewDigest, Action: req.Action, Reason: req.Reason, AccountID: p.AccountID,
-		Via: via, TokenKind: kind,
+		ExpectedOld: b.ExpectedOld, ReviewDigest: b.ReviewDigest, Action: req.Action, Reason: req.Reason,
+		AccountID: by.AccountID, Via: by.Via, TokenKind: by.TokenKind, PolicyDigest: by.PolicyDigest,
+		Seen: by.Seen,
 	})
 	switch {
 	case errors.Is(err, storage.ErrDecisionExists):

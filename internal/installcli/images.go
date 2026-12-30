@@ -29,6 +29,8 @@ type Images struct {
 	ConsoleDir  string // the placed copy of that bundle, which the application mounts read-only
 
 	Primary, Extra Connected // the runtimes the logins connected (runtimes.go); empty when none
+	// Providers names every provider with a usable session, separated by commas, for the console's page.
+	Providers string
 }
 
 // unreleased is the digest of a build that no release has filled yet.

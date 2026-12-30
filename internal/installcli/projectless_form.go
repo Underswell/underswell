@@ -21,10 +21,12 @@ func (u *upgradeRun) projectlessForm(target string) error {
 	case !owed:
 		u.facts["from-schema"] = strconv.Itoa(u.n)
 	case now == schema:
-		steps = []func() error{u.readBack}
+		steps = []func() error{u.keepCheck, u.readBack}
 	default:
-		steps = steps[4:]
+		steps = steps[3:]
 	}
+	// up and login name this version while the read-back is owed.
+	u.facts["target"] = target
 	// An older command whose upgrade was cut after the migration advises a rollback, which is refused here.
 	u.say("migrate: if this run stops or is cut, run underswell upgrade %s again, not underswell rollback", target)
 	for _, step := range steps {

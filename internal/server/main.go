@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -104,11 +105,15 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 	if err != nil {
 		return err
 	}
-	var seq *sequencer.Sequencer // the Planner sequencer, made before the engine starts
+	var seq *sequencer.Sequencer        // the Planner sequencer, made before the engine starts
+	var madeBosun atomic.Pointer[bosun] // made after the engine's start; wake is nil-safe
 	eng, err := engine.Compose(engineConfig(o, engine.ComposeConfig{
 		EnginePool: pools[storage.RoleEngine], LedgerPool: pools[storage.RoleLedger], EngineConn: conns[storage.RoleEngine],
 		Reads: reads, VerdictDB: verdictDB, Checker: checker, Log: out, Product: ps[0], Products: ps, Stored: openProducts, Dynamic: dynamic, DepsLock: depsLock, Open: openRuntime(o),
-		Wake: func() { seq.Wake() },
+		Wake: func() {
+			seq.Wake()
+			madeBosun.Load().wake()
+		},
 	}))
 	if err != nil {
 		return err
@@ -122,8 +127,10 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 		return err
 	}
 	runs, cancelRuns := context.WithCancel(context.WithoutCancel(ctx))
+	waitBosun := func() {} // Bosun ends with the runs and is waited for before the engine and the pools close
 	defer func() {
 		cancelRuns()
+		waitBosun()
 		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeGrace)
 		defer cancel()
 		if cerr := eng.Close(cctx); cerr != nil && err == nil {
@@ -156,6 +163,13 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 		return err
 	}
 	contacts := vesselContacts(o)
+	projects := openWeb(o, runs, log)
+	companion, err := bosunServer{o: o, runs: runs, reads: reads, ledger: decisionDB, engine: pools[storage.RoleEngine],
+		auth: pools[storage.RoleAuth], eng: eng, dynamic: dynamic, checker: checker, products: ps, projects: projects, log: log, out: out}.make()
+	if err != nil {
+		return err
+	}
+	madeBosun.Store(companion)
 	webui.Use(consoleBundle(o, log)) // before serving
 	addr := ln.Addr().String()
 	srcCheck := sourceChecker(o, storage.NewAuthStore(pools[storage.RoleAuth]), sourceSecretsDir)
@@ -163,17 +177,39 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 		Engine: eng, Auth: svc, Reads: reads, Decisions: decisionDB,
 		Project:      Project{Name: o.ProjectName, Dir: o.ProjectDir, BaseCommit: o.ProjectBaseCommit, Volume: o.ProjectVolume, Ref: o.ProjectRef},
 		AllowedHosts: []string{addr}, AllowedOrigins: []string{"http://" + addr}, Log: log, RunContext: runs, Wake: seq.Wake,
-		Keys: ps.AssignmentKeys(), Runtimes: o.RuntimeNames(),
-		Facts: ConsoleFacts{Products: ps, SandboxImage: o.SandboxImage, Slots: o.Slots, Dynamic: dynamic, Scratch: scratch, OpenProjects: openWeb(o, runs, log), Machines: consoleMachines(o, log)},
+		Keys: ps.AssignmentKeys(), Runtimes: o.RuntimeNames(), Model: o.Model,
+		Facts: ConsoleFacts{Products: ps, SandboxImage: o.SandboxImage, Slots: o.Slots, Dynamic: dynamic, Scratch: scratch, OpenProjects: projects, Machines: consoleMachines(o, log), LookedAt: companion.lookedAt, Bosun: companion},
 	}, vessel, contacts, srcCheck)
 	if err != nil {
 		return err
 	}
+	// After the engine's start and recovery. It ends with the runs and is waited for before the pools close.
+	looking, stopLooking := bosunContext(ctx, runs)
+	wait, err := companion.start(looking)
+	if err != nil {
+		return err
+	}
+	waitBosun = wait
 	waitVessel, err := startVessel(ctx, o, pools[storage.RoleEngine], pools[storage.RoleAuth], contacts, log)
 	if err != nil {
 		return err
 	}
-	err = serve(ctx, ln, h, log)
+	return serveThen(func() error { return serve(ctx, ln, h, log) }, stopLooking, waitVessel)
+}
+
+// bosunContext is the context in which Bosun starts work: it ends with the runs, and also as soon as the server is
+// told to stop.
+func bosunContext(server, runs context.Context) (context.Context, context.CancelFunc) {
+	looking, stop := context.WithCancel(runs)
+	after := context.AfterFunc(server, stop)
+	return looking, func() { after(); stop() }
+}
+
+// serveThen serves and, when the HTTP part has ended, first stops Bosun from starting work and then waits for the
+// Vessel.
+func serveThen(serve func() error, stopBosun, waitVessel func()) error {
+	err := serve()
+	stopBosun()
 	waitVessel()
 	return err
 }

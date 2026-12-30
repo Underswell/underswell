@@ -166,6 +166,7 @@ type Settlement struct {
 	Reason            string
 	FinalCommit       string // empty when there is none
 	Usage             []byte // JSON; empty means {}
+	Cause             string // why a stopped attempt ended (migration 025); empty is not known
 }
 
 // Settle writes the settled record and closes the run in one statement.
@@ -182,8 +183,8 @@ func (s *EngineStore) Settle(ctx context.Context, st Settlement) error {
 		finalCommit = st.FinalCommit
 	}
 	_, err := s.pool.Exec(ctx,
-		`INSERT INTO attempts (id, task_id, model, status, reason, final_commit, usage) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		st.AttemptID, st.TaskID, st.Model, st.Status, st.Reason, finalCommit, usage)
+		`INSERT INTO attempts (id, task_id, model, status, reason, final_commit, usage, cause) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		st.AttemptID, st.TaskID, st.Model, st.Status, st.Reason, finalCommit, usage, st.Cause)
 	if err != nil {
 		if code, _ := pgErrorCode(err); code == "UW004" {
 			return fmt.Errorf("%w: %v", ErrSettleRefused, err)

@@ -37,24 +37,29 @@ func status(ctx context.Context, std IO, env Env) error {
 			fmt.Fprintln(std.Stdout, "container:", f[0], f[1])
 		}
 	}
-	if len(running) == 0 {
+	wizard := !registered && wizardHolds(env)
+	switch {
+	case len(running) > 0:
+	case wizard: // its lock refuses up
+		fmt.Fprintln(std.Stdout, "containers: none")
+	default:
 		fmt.Fprintln(std.Stdout, "containers: none; next: underswell up")
 	}
 	if _, exists := running[appContainer]; exists && !registered {
 		if !wizardRuns(ctx, env) {
 			return errors.New(unrecorded(env))
 		}
-		if !running[appContainer] {
-			return wizardStoppedStatus(std)
-		}
-		return wizardStatus(ctx, std, env)
 	}
 	if err := providerStatus(ctx, std, env); err != nil {
 		return err
 	}
 	diskStatus(ctx, std, env)
+	if wizard {
+		wizardStatus(std, env)
+		return nil
+	}
 	if !registered {
-		fmt.Fprintln(std.Stdout, "project: none; next: underswell project add [NAME] FOLDER")
+		pageStatus(ctx, std, env, running[appContainer], running[dbContainer])
 		return nil
 	}
 	fmt.Fprintln(std.Stdout, "project:", project.Name, project.Ref, project.BaseCommit, project.Folder)

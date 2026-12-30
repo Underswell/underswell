@@ -27,12 +27,21 @@ type assignmentWrites interface {
 	Store(ctx context.Context, r storage.AssignmentRevision, keys []models.Key) error
 }
 
+// ModelDefault is what a job with no stored entry runs on: the unit's runtime, its --model flag and
+// the effort such a run has ("" when it passes none).
+type ModelDefault struct {
+	Runtime string `json:"runtime"`
+	Model   string `json:"model"`
+	Effort  string `json:"effort"`
+}
+
 type assignmentHandler struct {
 	*handler
 	reads    assignmentReads
 	writes   assignmentWrites
-	keys     []models.Key // the unit's product set's keys
-	runtimes []string     // the runtimes an entry may name (A6-D2 (a): the unit's one runtime)
+	keys     []models.Key  // the unit's product set's keys
+	runtimes []string      // the runtimes an entry may name (A6-D2 (a): the unit's one runtime)
+	def      *ModelDefault // nil when the composition names none
 }
 
 // AssignmentRequest is a revision to store: the revision it replaces (0 for none), why, and its entries.

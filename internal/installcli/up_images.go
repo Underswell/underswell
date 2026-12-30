@@ -1,6 +1,9 @@
 package installcli
 
-import "context"
+import (
+	"context"
+	"strings"
+)
 
 // ensureImages has the daemon hold every image of the table that a registry serves, in the table's
 // order, and looks for the identity images. Those are never pulled: a login builds them on this
@@ -33,12 +36,12 @@ func ensureImages(ctx context.Context, std IO, env Env) error {
 		} else if !present {
 			found = append(found, Finding{Check: "identity",
 				Detail: "the identity image " + c.Identity + " is not on this machine: no attempt can start",
-				Next:   "underswell login claude|codex builds it"})
+				Next:   "underswell login claude    # or codex: builds it"})
 		}
 	}
 	if m.Primary.Name == "" && m.Identity == "" {
 		found = append(found, Finding{Check: "provider", Detail: "no provider is connected: no attempt can run yet",
-			Next: "underswell login claude|codex"})
+			Next: strings.TrimSpace(nextSteps[1])})
 	}
 	return reportPreflight(std.Stdout, found)
 }

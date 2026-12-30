@@ -17,11 +17,13 @@ Copie **un paso a la vez** y espere a que termine antes de copiar el siguiente.
 
     underswell up
 
-**2. Crear su cuenta.** Escriba una contraseña dos veces. No se ve mientras la escribe.
+Cuando termina, su última línea es una dirección.
 
-    underswell enroll
+**2. Crear su cuenta en el navegador.** Abra esa dirección. Elija una contraseña de al menos 12 caracteres y
+escríbala dos veces. Su usuario es `underswell`. Anote los dos.
 
-Su usuario es el nombre que sale en la línea `enroll: the first console account is ...`. Anótelo.
+La dirección sirve una sola vez, durante una hora; `underswell up` da una nueva. Si usted ya tenía una cuenta,
+conserva su usuario y su contraseña. Si prefiere la terminal: `underswell enroll`.
 
 **3. Conectar la inteligencia artificial.** Con una alcanza: `claude`, `codex` u `opencode`.
 
@@ -54,7 +56,8 @@ responda después del signo `>`. Cuando vea `registered:`, pulse Enter y ya sali
 
 **6. Abrir la consola en su navegador:** `http://127.0.0.1:7421/app/`
 
-Antes de este paso la dirección no abre. Es normal: la consola arranca con el primer proyecto.
+Inicie sesión con su usuario y su contraseña. Si dejó abierta la página del paso 2, ella avanza sola cuando el
+proyecto queda agregado.
 
 Ya está. Ahora pida su primer cambio: vaya a [A4](#a4-pedir-el-primer-cambio). Lo demás de esta guía explica cada paso con
 calma.
@@ -105,11 +108,11 @@ La terminal se usa para agregar un proyecto. Lo demás se hace en el navegador.
 
 ## Abrir la consola
 
-Es la web que viene con la instalación ([guía de instalación](install.md#4-la-consola-web)). Arranca con su primer proyecto.
+Es la web que viene con la instalación ([guía de instalación](install.md#4-la-consola-web)).
 
 1. Abra esta dirección en su navegador: `http://127.0.0.1:7421/app/`
 2. Elija su idioma, English o Español. Esta guía usa los nombres en español.
-3. Escriba su **Usuario** y su **Contraseña**, los de `underswell enroll`. Pulse **Iniciar sesión**.
+3. Escriba su **Usuario** y su **Contraseña**, los del paso 2. Pulse **Iniciar sesión**.
 4. Mire el menú de la izquierda:
 
 | Menú | Para qué sirve |
@@ -161,7 +164,9 @@ El primer `my-shop` es el nombre que usted elige: letras minúsculas, cifras y g
 
 Ahora espere. El agente lee el proyecto y anota cómo se ejecuta. Después Underswell repite esos pasos en un
 contenedor nuevo para comprobarlos. Con este ejemplo tardó unos dos minutos y medio. Si el agente pregunta algo,
-responda después del signo `>`.
+responda después del signo `>`. Puede preguntarle si esto es una biblioteca o una aplicación; conteste:
+
+    Es una biblioteca de Python, sin aplicación. Lo que se ejecuta son sus pruebas, con pytest.
 
 Ese `>` no es la terminal: lo que escriba ahí le llega al agente. Cuando ya vea `registered:`, pulse Enter con la
 línea vacía para salir. Solo entonces vuelva a escribir órdenes como `underswell up`.
@@ -517,3 +522,7 @@ Hay más sobre esto en [Escribir una tarea](writing-a-task.md).
 7. **Continuar a la decisión**, **Aprobar candidato**, **Confirmar aprobación**.
 8. **Solicitar Land**, y espere **Cambio incorporado**.
 9. `git log` en su carpeta: ahí está.
+
+## Lo que sigue: Bosun
+
+Para que las tareas salgan una tras otra por sí solas, siga con [Primeros pasos con Bosun](first-steps-bosun.md).

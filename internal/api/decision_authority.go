@@ -23,11 +23,13 @@ func authorityOf(p auth.Principal) (via, kind string) {
 }
 
 // authorityJSON is a stored decision's authority. route is owner-console (a browser session), owner-token (a
-// bearer), delegated-ok (a bearer whose reason carries an OK reference) or not-recorded (a decision before 018).
+// bearer), policy (Bosun's policy, never a person), delegated-ok (a bearer whose reason carries an OK reference) or not-recorded (a decision before 018).
 func authorityJSON(d storage.StoredDecision) map[string]any {
 	out := map[string]any{"recorded": d.Via != "", "account_id": d.AccountID, "role": orNull(d.Role), "via": orNull(d.Via),
 		"token_kind": orNull(d.TokenKind), "route": "not-recorded", "ok": nil}
 	switch d.Via {
+	case storage.ViaPolicy:
+		out["route"] = "policy"
 	case auth.ViaSession:
 		out["route"] = "owner-console"
 	case auth.ViaBearer:

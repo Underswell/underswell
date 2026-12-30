@@ -18,6 +18,7 @@ type SettledAttempt struct {
 	Usage                              []byte
 	StartedAt, EndedAt, SettledAt      time.Time
 	LedgerCount, LastSequence          int
+	Cause                              string // empty is not known; Attempt fills it
 }
 
 // LedgerRecord is one stored ledger entry.
@@ -43,10 +44,10 @@ func (r *SettledReader) Attempt(ctx context.Context, attemptID string) (SettledA
 	var usage string
 	err := r.pool.QueryRow(ctx,
 		`SELECT id::text, task_id::text, ordinal, model, status, reason, COALESCE(final_commit, ''), usage::text,
-		        started_at, ended_at, settled_at, ledger_count, last_sequence
+		        started_at, ended_at, settled_at, ledger_count, last_sequence, cause
 		   FROM settled_attempts WHERE id = $1`, attemptID).
 		Scan(&a.ID, &a.TaskID, &a.Ordinal, &a.Model, &a.Status, &a.Reason, &a.FinalCommit, &usage,
-			&a.StartedAt, &a.EndedAt, &a.SettledAt, &a.LedgerCount, &a.LastSequence)
+			&a.StartedAt, &a.EndedAt, &a.SettledAt, &a.LedgerCount, &a.LastSequence, &a.Cause)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SettledAttempt{}, ErrNotSettled
 	}

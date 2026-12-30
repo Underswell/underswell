@@ -49,6 +49,9 @@ func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal)
 		refuse(w, http.StatusBadRequest, "a land request takes no body")
 		return
 	}
+	if p.Via != auth.ViaSession && !h.tokenMayLand(w, r, id) {
+		return
+	}
 	switch err := h.landings.Land(r.Context(), id, p.AccountID); {
 	case errors.Is(err, storage.ErrNoDecision):
 		refuse(w, http.StatusNotFound, "unknown decision")
@@ -86,6 +89,24 @@ func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal)
 	default:
 		writeJSON(w, http.StatusOK, landingJSON(res))
 	}
+}
+
+// tokenMayLand answers, and says no, when there is no decision, when it cannot be read or when it is the
+// policy's: such a decision is landed by Bosun's own act, or by a person in a browser session, and by no token.
+func (h *handler) tokenMayLand(w http.ResponseWriter, r *http.Request, id string) bool {
+	d, err := h.settled.Decision(r.Context(), id)
+	switch {
+	case errors.Is(err, storage.ErrNoDecision):
+		refuse(w, http.StatusNotFound, "unknown decision")
+		return false
+	case err != nil:
+		h.internal(w, "read decision", err)
+		return false
+	case d.Via == storage.ViaPolicy:
+		conflict(w, "policy-decision", "a policy made this decision: no token lands it; a browser session does")
+		return false
+	}
+	return true
 }
 
 func unresolvedLanding(w http.ResponseWriter) {

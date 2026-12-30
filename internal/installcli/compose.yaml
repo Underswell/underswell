@@ -121,7 +121,8 @@ services:
       - --console-bundle-digest=@CONSOLE_DIGEST@
       # console-end
   # app-end
-  # wizard-begin (the web setup wizard, only while underswell wizard runs)
+  # wizard-begin (the server with no project: the web setup wizard while underswell wizard runs,
+  # else the console's page that up and login leave running)
   app:
     image: "@APP_IMAGE@"
     network_mode: "service:net"

@@ -150,14 +150,13 @@ ROOT
 install_underswell() {   # as the machine's user; the braces make bash read the whole script first
   inside bash -ls -- "$url" <<'USER' || stop "Underswell did not start. Look at the lines above, then run the same line again. If they say that the port is in use, choose another first: LIMA_HOME=$LIMA_HOME $limactl shell underswell bash -lc 'underswell port 7431'"
 {
-set -eu
+set -euo pipefail
 for i in $(seq 1 30); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 1; done
 systemctl --user is-enabled docker > /dev/null 2>&1 || dockerd-rootless-setuptool.sh install > "$HOME/.docker-setup.log" 2>&1 || { tail -n 8 "$HOME/.docker-setup.log"; exit 1; }
 systemctl --user start docker
-if ! command -v underswell > /dev/null; then
-  curl -fsSL --proto '=https,file' --proto-redir '=https' "$1/install.sh" -o "$HOME/.underswell-install.sh"
-  UNDERSWELL_RELEASE_URL="$1" sh "$HOME/.underswell-install.sh"
-fi
+curl -fsSL --proto '=https,file' --proto-redir '=https' "$1/install.sh" -o "$HOME/.underswell-install.sh"
+# an installed command is not replaced: the end says how to switch to this release
+UNDERSWELL_RELEASE_URL="$1" sh "$HOME/.underswell-install.sh" | sed '/^next: underswell upgrade /d'
 underswell up
 set +e   # Ubuntu's own ~/.bash_logout runs at this end, and it fails where there is no screen to clear
 exit 0
@@ -246,10 +245,17 @@ console() {   # asks the port from the Mac itself: what listens there, and does 
   else
     say "WARNING: lsof could not show what listens on port $port of this Mac. Next, in a new window of Terminal:"
   fi
-  echo "  underswell enroll                            your account for the console"
-  echo "  underswell login claude                      or codex"
-  echo "  underswell project add --open NAME FOLDER    your project, a folder in your home folder"
-  say "the console opens after your first project: $page"
+  echo "  underswell up"
+  say "then open in your browser the address that it shows last: the page goes with you, step by step, through your password, your provider and your project"
+  say "later the console is at $page"
+}
+
+newer() {   # the release of the line is placed beside an installed one: only underswell upgrade switches to it
+  out="$(inside bash -lc 'grep ^version= ~/.underswell-install.sh; underswell version' < /dev/null)" || stop "the version that runs could not be read. Run the same line again."
+  line="$(echo "$out" | awk -F'"' '/^version=/ {print $2}')"
+  runs="$(echo "$out" | awk 'NF == 2 && $1 == "underswell" {print $2}')"
+  [ -z "$line" ] || [ -z "$runs" ] || [ "$line" = "$runs" ] ||
+    say "Underswell still runs $runs; to switch to $line, in a new window of Terminal type: underswell upgrade $line"
 }
 
 check_mac() {   # only looks
@@ -377,5 +383,6 @@ main() {
   mac_command
   at_sign_in
   console
+  newer
 }
 main "$@"

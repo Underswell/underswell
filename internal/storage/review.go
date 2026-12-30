@@ -101,6 +101,9 @@ func (w *ReviewArtifactWriter) Write(ctx context.Context, a ReviewArtifact) erro
 	return nil
 }
 
+// ViaPolicy is the route of a decision that Bosun's policy made (migration 030). No principal carries it.
+const ViaPolicy = "policy"
+
 // Decision is the owner's approve or reject of one exact candidate and target. AccountID comes from
 // the authenticated principal, never from the request; so do Via ("session" or "bearer") and
 // TokenKind (a bearer's kind), the route of its authority (migration 018). Empty is "not recorded"
@@ -115,6 +118,8 @@ type Decision struct {
 	Reason                         string
 	AccountID                      string
 	Via, TokenKind                 string
+	PolicyDigest                   string     // 64 lower-case hex digits, exactly when Via is ViaPolicy
+	Seen                           *BosunSeen // not stored: what a policy judged on; another pair now is ErrBosunChanged
 }
 
 // StoredDecision is a decision as the settled side reads it back. Role is the account's role the
@@ -135,19 +140,24 @@ func NewDecisionWriter(pool *pgxpool.Pool) *DecisionWriter { return &DecisionWri
 // Write stores the decision and returns its id. A task that already has a decision gives
 // ErrDecisionExists, whatever the request says.
 func (w *DecisionWriter) Write(ctx context.Context, d Decision) (string, error) {
+	if d.Via == ViaPolicy && d.Seen == nil {
+		return "", fmt.Errorf("%w: a policy's decision needs what it saw", ErrDecisionRefused)
+	}
 	id, err := randomUUID()
 	if err != nil {
 		return "", err
 	}
-	_, err = w.pool.Exec(ctx,
+	err = w.insert(ctx, d,
 		`INSERT INTO owner_decisions (id, task_id, attempt_id, final_commit, verdict_revision, evidence_digest, snapshot_digest,
 		                              target_repository, target_ref, expected_old, review_digest, action, reason, account_id,
-		                              via, token_kind)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NULLIF($15, ''), NULLIF($16, ''))`,
+		                              via, token_kind, policy_digest)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NULLIF($15, ''), NULLIF($16, ''), NULLIF($17, ''))`,
 		id, d.TaskID, d.AttemptID, d.FinalCommit, d.VerdictRevision, d.EvidenceDigest, d.SnapshotDigest,
-		d.Repository, d.Ref, d.ExpectedOld, d.ReviewDigest, d.Action, d.Reason, d.AccountID, d.Via, d.TokenKind)
+		d.Repository, d.Ref, d.ExpectedOld, d.ReviewDigest, d.Action, d.Reason, d.AccountID, d.Via, d.TokenKind, d.PolicyDigest)
 	if err != nil {
 		switch code, constraint := pgErrorCode(err); {
+		case errors.Is(err, ErrBosunChanged):
+			return "", err
 		case code == "UW008" || (code == "23505" && constraint == "owner_decisions_one_per_task"):
 			return "", fmt.Errorf("%w: %v", ErrDecisionExists, pgMessage(err))
 		case code == "UW007" || code == "23514" || code == "23503" || code == "22P02":
@@ -156,6 +166,22 @@ func (w *DecisionWriter) Write(ctx context.Context, d Decision) (string, error) 
 		return "", fmt.Errorf("write decision: %w", err)
 	}
 	return id, nil
+}
+
+// A decision with Seen is stored only while that pair is the newest one, in the one transaction that looks.
+func (w *DecisionWriter) insert(ctx context.Context, d Decision, query string, args ...any) error {
+	if d.Seen == nil {
+		_, err := w.pool.Exec(ctx, query, args...)
+		return err
+	}
+	return pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
+		if err := unchanged(ctx, tx, *d.Seen, `SELECT hold, practice FROM bosun_seen_of_task($1, $2, $3)`,
+			d.TaskID, d.Repository, d.Ref); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, query, args...)
+		return err
+	})
 }
 
 // pgMessage is the server's message alone: the binding reason the triggers raise.
@@ -230,13 +256,14 @@ func (r *SettledReader) ReviewArtifact(ctx context.Context, attemptID string) (S
 
 const decisionColumns = `id::text, task_id::text, attempt_id::text, final_commit, verdict_revision, evidence_digest, snapshot_digest,
 	target_repository, target_ref, expected_old, review_digest, action, reason, account_id::text, decided_at,
-	coalesce(via, ''), coalesce(token_kind, ''), coalesce(role, '')`
+	coalesce(via, ''), coalesce(token_kind, ''), coalesce(role, ''),
+	coalesce(policy_digest, '')`
 
 func scanDecision(row pgx.Row) (StoredDecision, error) {
 	var d StoredDecision
 	err := row.Scan(&d.ID, &d.TaskID, &d.AttemptID, &d.FinalCommit, &d.VerdictRevision, &d.EvidenceDigest, &d.SnapshotDigest,
 		&d.Repository, &d.Ref, &d.ExpectedOld, &d.ReviewDigest, &d.Action, &d.Reason, &d.AccountID, &d.DecidedAt,
-		&d.Via, &d.TokenKind, &d.Role)
+		&d.Via, &d.TokenKind, &d.Role, &d.PolicyDigest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return StoredDecision{}, ErrNoDecision
 	}
