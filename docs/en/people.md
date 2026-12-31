@@ -2,33 +2,50 @@
 
 [Español](../es/people.md)
 
-Several people can use one installation, each with a name and password of their own. There are no roles: everyone
-can invite, remove, change the settings, set the mail, ask for work and decide. The first account has three
-differences: it cannot be removed, only the machine or "I forgot my password" can make it a new password link, and
-only it can write in the chat of the console that plans work for you. Invite only people you trust with all of that.
+You can share an Underswell installation without sharing a password. Each person signs in with their own
+username and password, so you can see who did what in the console.
+
+> **Invite only people you trust to manage this installation.** Everyone shares the same permissions, with the exceptions below. Everyone can
+> invite and remove people, change settings, configure mail, request work and make decisions.
+
+The first account has three special rules.
+
+- Nobody can remove it.
+- Only someone at the host machine or the **I forgot my password** option can generate a password reset link for it.
+- Only this account can write to [Bosun](bosun.md) in the console.
+
+If your teammate uses a different computer, [set up access to the console](#their-way-to-the-console)
+before you send an invitation.
 
 ## Invite a person
 
-In the console open **Users**, press **Invite**, write a user name (small letters, numbers, ".", "_" and "-"), their
-email if you want, and your own password. Press **Create link**.
+1. Open **Users** in the console and select **Invite**.
+2. Choose a username using lowercase letters, digits, periods, underscores or hyphens. An email address is optional.
+3. Enter **your own password** and select **Create link**.
 
-The link works once, for 24 hours, and is shown only once: copy it and send it yourself. With mail set up and an
-email written, Underswell also mails it and tells you how that went.
+**Copy the link now.** You'll only see it once. It expires after 24 hours and works only once. Send it to
+the person you invited. If you configured mail and entered an address, Underswell also emails the link and
+tells you whether it was sent.
 
-**What they see:** a page that greets them by name, says who invited them, and asks them to choose their password.
-Then they are in. If mail is set up and they have an email, a second link asks them to confirm the address.
+When your teammate opens the link, they'll see their name and who invited them. They choose a password
+and can start working. If mail is set up and they have an address, a second link lets them confirm it.
 
 ## Their way to the console
 
-The console listens only on the machine where Underswell runs. A person at another computer first opens an SSH
-tunnel, leaves it open, and then opens the link:
+### On your teammate’s computer
+
+The console only listens on the machine running Underswell. Once the host is set up as described below,
+replace `ADDRESS` with its address. Open the SSH tunnel, leave it running and then open the invitation link.
 
     ssh -N -L 7421:127.0.0.1:7421 uwpeople@ADDRESS
 
-The numbers are your console's port (`underswell status` shows it), and it must be free on their computer.
+Use the console port shown by `underswell status` in both places where the example says `7421`.
+That port must also be free on your teammate's computer.
 
-Do not give them your own account of the machine: with it they can do all that you can. On Linux with OpenSSH, make
-an account that only opens the console's port:
+### On the Linux host
+
+Keep your own login private. Anyone using it has the same access to the machine as you do.
+On Linux with OpenSSH, create a separate account limited to forwarding the console port.
 
     sudo useradd --create-home --shell /usr/sbin/nologin uwpeople
     sudo install -d -m 0700 -o uwpeople -g uwpeople /home/uwpeople/.ssh
@@ -54,43 +71,48 @@ Then add each person's public key, one line each, with their own key in place of
 
 ## Somebody forgot the password
 
-- **Without mail:** in **Users**, **Link for another password** next to their name. It works once, for 1 hour.
-- **With mail:** they press **I forgot my password** on the sign-in page. A link arrives only if their address is
-  confirmed. The page answers the same whether the account exists or not.
-- **The first account**, on the machine: `underswell password-link`. For another account:
-  `underswell password-link --user NAME`.
+- **Without mail**, open **Users** and select **Link for another password** next to the person's name.
+  Send them the link. It works once and expires after an hour.
+- **With mail**, the person selects **I forgot my password** on the sign-in page. Only a confirmed address
+  can receive the link. The page gives the same response whether the account exists or not.
+- **On the host machine**, run `underswell password-link` for the first account or
+  `underswell password-link --user NAME` for another account.
 
 ## Set up mail
 
-Mail is optional: everything else works without it. As an example, with a Gmail account: in your Google account turn
-on 2-Step Verification and create an app password. Then, in the console, open **Operations**, **Mail**, choose
-**User and password** and write:
+Mail is optional. If you skip this step, you can still share invitation and password links yourself.
+
+For Gmail, enable 2-Step Verification in your Google account and create an app password. In the Underswell
+console, go to **Operations**, open **Mail** and choose **User and password**. Use the following settings.
 
 | Field | Value |
 |---|---|
 | Server | `smtp.gmail.com` |
 | Port | `587` |
 | Encryption | `STARTTLS` |
-| User | your whole Gmail address |
+| User | your full Gmail address |
 | Password | `(your app password)` |
 | From | the same address |
 
-Write your own Underswell password and press **Save**. Then, under **Send a test**, write an address and send it; look
-in that mailbox. If it does not go, the page says at which step it stopped. There are other choices for mail services,
-Microsoft 365 and a company server. The service that carries your mail receives each message whole, links included.
+Enter your **Underswell password** and select **Save**. Under **Send a test**, enter a recipient address,
+send a message and check that inbox. If sending fails, the page shows which step failed.
 
-So that "I forgot my password" works for you, add your email in **My profile**, open the link that arrives and press
-**Confirm**.
+You can also use Microsoft 365, other mail services or your company's own mail server.
+**Your mail provider receives the full message, including any links.**
 
-**With no mail set up,** nothing is sent: you copy each invitation or password link and send it yourself.
+To use **I forgot my password** yourself, add your email address in **My profile**. Open the link you
+receive and select **Confirm**.
 
 ## Who did what
 
-In **Users**, open **Who did what**. It lists what was done here and by whom; you can choose a person or search.
-From the console nobody can change or delete it. Words said to a project and stops made with a command on the
-machine are not listed.
+Open **Users** and select **Who did what**. Search the record or filter it by person. Nobody can edit or
+delete entries through the console.
+
+The record leaves out messages sent to a project and work stopped by a command on the host machine.
 
 ## Remove a person
 
-In **Users**, **Remove**. Their sessions, links and access keys end, and what they did stays on record. Their user
-name cannot be used again. Removing them does not close the SSH way in: take their line out of `authorized_keys` too.
+In **Users**, select **Remove**. Underswell ends the person's sessions and invalidates their links and access
+keys. Their activity stays on record and their username cannot be reused.
+
+**SSH access is separate.** Remove their public key from `authorized_keys` as well.

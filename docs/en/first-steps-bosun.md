@@ -2,23 +2,21 @@
 
 [Español](../es/first-steps-bosun.md)
 
-This guide goes on where [First steps with the web console](first-steps-python.md) ends. It uses the same project,
-`my-shop`. There is nothing else to install.
+In [First steps with the web console](first-steps-python.md), you asked for one change and reviewed it
+yourself. Now you'll ask Bosun for two changes in one message and check both commits in `my-shop`.
+There's nothing else to install. On a shared installation, use the first account to write to Bosun.
 
 ## What Bosun is
 
-Bosun is the Underswell helper that keeps the work going while you are not looking.
-You write to it in your own words; it does the tasks one after the other and tells you what happened.
-In your project, you are the one who decides.
+Bosun works through your list one task at a time. You can close your browser and come back to the report.
 
-**It does by itself:** starts the next task, tests the change, lands what is green and can be undone, and reports every
-30 minutes while something is happening.
-
-**It always asks:** before anything that cannot be recovered. Also, it never reads, shows or copies your passwords.
+- **By default**, Bosun starts the next task, checks the change and lands it if the checks pass and the change
+  can be undone. You'll get a report every 30 minutes while work is underway.
+- **Before an irreversible action**, Bosun always asks you. It never reads, displays or copies your passwords.
 
 ## Start here: six steps
 
-Do one step at a time.
+Follow the steps in order. The sample messages are ready to copy.
 
 **1. Open the page.** Go to `http://127.0.0.1:7421/app/`, sign in and press **Bosun** in the menu on the left.
 

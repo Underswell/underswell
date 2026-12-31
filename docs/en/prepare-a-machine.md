@@ -2,30 +2,44 @@
 
 [Español](../es/prepare-a-machine.md)
 
-Underswell can run a project's commands on another computer: Linux, Mac or Windows, in your network or in the
-cloud. It enters by SSH, with a key that stays on the server where Underswell runs. There are five steps, and each
-says what you should see and what to do if you do not.
+Use this guide when Underswell runs on one computer and you want to run your project's commands on
+another. The second computer can run Linux, macOS or Windows, on your network or in the cloud.
+Underswell connects over SSH using a key kept on the server.
 
-You replace four examples by yours, in every block:
+> **Before you start**, check what the second computer can reach. Project commands there can access the
+> same external servers as that computer. For remote projects, Underswell doesn't compare the tests with
+> the previous commit.
 
-- maria@192.168.1.20: the user on the other computer, an @, and its address. Where a text says maria or "that user",
-  it is the user that you wrote before the @.
-- /home/underswell/.ssh/machines: the full path of the key file on this server. The first line of step 1 holds only its
-  folder, /home/underswell/.ssh: replace that one too.
-- office: the name that you give the machine.
-- KEY-OF-STEP-1 and the line that holds it: the line that step 1 shows; KEY-OF-STEP-1 alone is its long second word.
+## Which computer do I use?
 
-Use values without spaces and without quotes.
+| Steps | Where |
+|---|---|
+| 1 | The server running Underswell. This guide calls it “this server”. |
+| 2 and 3 | The other computer. Follow just one section, [Linux](#linux), [Mac](#mac) or [Windows](#windows). Step 2 requires an administrator. |
+| 4 and 5 | Back on the Underswell server. |
 
-"This server" is the one where Underswell runs: steps 1, 4 and 5 are done there. Steps 2 and 3 are done on the other
-computer: follow only the section of its system, then go to step 4. Step 2 needs an administrator of that computer.
+Each step tells you what to expect and what to do if something goes wrong. In every command block,
+replace these four examples with your own values.
+
+| Example | Replace with |
+|---|---|
+| `maria@192.168.1.20` | The login name and address of the other computer. “Maria” or “that user” means the account before the `@`. |
+| `/home/underswell/.ssh/machines` | The full path to your key on this server. Also replace the directory `/home/underswell/.ssh` on the first line of step 1. |
+| `office` | The name you choose for the machine. |
+| `KEY-OF-STEP-1` | When replacing a whole line, use the full line from step 1. For this placeholder alone, use just the long second word. |
+
+Choose values that contain no spaces or quotation marks.
+
+### If SSH uses a different port
 
 The blocks of step 2 turn SSH on and open its way at port 22 only, the usual one, and the Mac block reads the
 fingerprint there. If that computer already answers at another port, for example 2222, skip step 2: open 2222 instead
 of 22 in the cloud's rule, write -p 2222 'maria@192.168.1.20' in step 4, and maria@192.168.1.20:2222 in step 5.
 The fingerprint is then the one that this shows on that computer: ssh-keyscan -p 2222 localhost | ssh-keygen -lf -
 
-Checked so far: the Linux blocks on a new Ubuntu 24.04, the Mac blocks that need no administrator on one Mac.
+### What we tested
+
+We tested the Linux blocks on a new Ubuntu 24.04, the Mac blocks that need no administrator on one Mac.
 The Fedora, Windows and administrator blocks were written from the makers' own pages and not run yet.
 
 ## Step 1, for every system: make a key on this server

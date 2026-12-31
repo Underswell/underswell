@@ -1,4 +1,4 @@
 # Prepare a machine
 
-- English: [en/prepare-a-machine.md](en/prepare-a-machine.md)
-- Español: [es/prepare-a-machine.md](es/prepare-a-machine.md)
+- English: [Run project commands on another computer](en/prepare-a-machine.md)
+- Español: [Ejecute los comandos del proyecto en otra computadora](es/prepare-a-machine.md)

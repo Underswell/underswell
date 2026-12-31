@@ -4,33 +4,30 @@
 
 ## Reports
 
-Open a report on the Issues page of this repository. These help the most:
+Did a task stop unexpectedly? Did open mode struggle with your project? Even a step in a guide that
+left you wondering what to do next is worth reporting.
 
-- something that stopped, with the exact message;
-- a project that open mode could not run;
-- a step of a guide that is wrong or hard to follow.
+For a public issue, open **Issues** in this repository. Start with what you expected and what happened
+instead. To help us reproduce it, include whatever you have from this list.
 
-Attach:
-
-- the output of `underswell version` and `underswell status`;
-- your system (Linux distribution and version, or Windows version);
-- the command you ran and what it printed;
-- for a task: the reasons shown on the review page and on the run page;
-- if you can, a small public project that shows the problem.
+- The output of `underswell version` and `underswell status`.
+- Your operating system and version, including the distribution if you use Linux.
+- The command you ran, its output and the exact error message.
+- For a task, the reasons shown on the review page and the run page.
+- A small public project that reproduces the problem, if possible.
 
 ## No secrets in reports
 
-Reports are public. Before you send one, remove passwords, keys, tokens, sign-in codes and setup links, private
-addresses, and code that you may not publish. Read logs before you paste them. If you sent a secret by mistake,
-change it at once: deleting the report is not enough.
+**Issues are public.** Read the logs before you paste them. Remove passwords, keys, tokens, sign-in codes,
+setup links, private addresses and any code you can't publish. If you accidentally post a secret, replace
+it immediately. Deleting the issue alone won't protect it.
 
 ## In private
 
-Write to hi@underswell.ai for a security problem, or for anything that should not be public. Please do not open a
-public report for a security problem. Leave secrets out of the message too.
+For a security issue or anything else that should stay private, email [hi@underswell.ai](mailto:hi@underswell.ai).
+Keep security issues out of the public tracker and leave secrets out of your email too.
 
 ## Code
 
-Code contributions are not accepted yet. Please do not send pull requests.
-
-The Go tests of Underswell are not published.
+We're not accepting code contributions yet. Please hold off on opening pull requests.
+We keep Underswell's own Go tests private.

@@ -4,33 +4,31 @@
 
 ## Informes
 
-Abra un informe en la página Issues de este repositorio. Lo que más ayuda:
+¿Se detuvo una tarea? ¿El modo abierto no consiguió ejecutar su proyecto? Incluso si lo que encontró
+fue un paso confuso en una guía, nos interesa saber en qué punto se quedó.
 
-- algo que se detuvo, con el mensaje exacto;
-- un proyecto que el modo abierto no logró hacer funcionar;
-- un paso de una guía que esté mal o cueste seguir.
+Para informar de un problema público, abra **Issues** en este repositorio. Cuéntenos qué esperaba y qué
+ocurrió. Para que podamos reproducirlo, incluya los datos que tenga a mano.
 
-Adjunte:
-
-- lo que muestran `underswell version` y `underswell status`;
-- su sistema (distribución de Linux y versión, o versión de Windows);
-- el comando que ejecutó y lo que mostró;
-- si es una tarea: los motivos que aparecen en la página de revisión y en la de la ejecución;
-- si puede, un proyecto público pequeño donde ocurra el problema.
+- La salida de `underswell version` y `underswell status`.
+- El sistema operativo y la versión. Si usa Linux, indique también la distribución.
+- El comando que ejecutó, el resultado y el mensaje de error exacto.
+- Si se trata de una tarea, los motivos que aparecen en la página de revisión y en la de ejecución.
+- Si es posible, un proyecto público pequeño donde podamos reproducir el problema.
 
 ## Sin secretos en los informes
 
-Los informes son públicos. Antes de enviar uno, quite contraseñas, claves, tokens, códigos de inicio de sesión
-y enlaces de configuración, direcciones privadas y código que no pueda publicar. Lea los registros antes de
-pegarlos. Si envió un secreto por error, cámbielo de inmediato: no basta con borrar el informe.
+**Los informes son públicos.** Lea los registros antes de pegarlos. Quite contraseñas, claves, tokens,
+códigos de acceso, enlaces de configuración, direcciones privadas y código que no pueda publicar.
+Si publica un secreto por error, cámbielo de inmediato. Borrar el informe no basta para protegerlo.
 
 ## En privado
 
-Escriba a hi@underswell.ai si encontró un problema de seguridad o si se trata de algo que no debe ser público. No abra
-un informe público por un problema de seguridad. Tampoco incluya secretos en el mensaje.
+Si encontró un problema de seguridad o necesita tratar un asunto en privado, escriba a
+[hi@underswell.ai](mailto:hi@underswell.ai). No publique los problemas de seguridad en **Issues**.
+Tampoco incluya secretos en el correo.
 
 ## Código
 
-Todavía no se aceptan aportes de código. Por favor, no envíe pull requests.
-
-Las pruebas en Go de Underswell no se publican.
+Aún no aceptamos aportes de código. Por favor, no envíe pull requests.
+Las pruebas en Go del propio Underswell se mantienen privadas.

@@ -1,4 +1,4 @@
 # Underswell on Windows
 
-- English: [en/windows.md](en/windows.md)
-- Español: [es/windows.md](es/windows.md)
+- English: [Install and use Underswell on Windows](en/windows.md)
+- Español: [Instale y use Underswell en Windows](es/windows.md)
