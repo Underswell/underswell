@@ -16,6 +16,7 @@ type Refused struct {
 	Sentence   string
 	Unlabelled bool  // the volume is there and does not carry the label at all
 	Cause      error // of a reading that failed
+	Unknown    bool  // set by Unsure: whether the agent got the words is not known
 }
 
 func (r *Refused) Error() string {

@@ -218,7 +218,8 @@ func (e *Engine) openSelection(entry models.Entry) (selection, error) {
 	}
 	rt, ok := runtimeOf(runtimesOf(e.cfg), entry.Runtime)
 	if !ok {
-		return selection{}, fmt.Errorf("the sounder role is on %s, which this server does not run; assign one of its runtimes to it", entry.Runtime)
+		return selection{}, fmt.Errorf("the model for \"Talking with your projects\" is on %s, which this server does not run; "+
+			"in Models, assign one of its runtimes to it", entry.Runtime)
 	}
 	effort := entry.Effort
 	if entry.Runtime == "codex" && effort == "" {

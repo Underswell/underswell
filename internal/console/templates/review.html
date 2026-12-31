@@ -27,8 +27,8 @@
 {{end}}{{end}}{{with .Decision}}<h2>Decision</h2>
 <p>Decision <code>{{.ID}}</code>: <strong>{{outcome .Action}}</strong> by {{if eq .Via "policy"}}the policy <code>{{.PolicyDigest}}</code>{{else}}<code>{{.AccountID}}</code>{{end}} at <time>{{stamp .DecidedAt}}</time></p>
 {{with .Reason}}<p>Reason: {{.}}</p>
-{{end}}{{with $.Candidate.Landing}}{{if eq .Outcome "landed"}}<p>Landed: <code>{{.FinalCommit}}</code></p>
-{{else if eq .Outcome "refused"}}<p>Refused: {{.Reason}}</p>
+{{end}}{{with $.Candidate.Landing}}{{if eq .Outcome "landed"}}<p>Landed{{if eq .RequestedAs "bosun"}} by Bosun{{end}}: <code>{{.FinalCommit}}</code></p>
+{{else if eq .Outcome "refused"}}<p>Refused{{if eq .RequestedAs "bosun"}} by Bosun{{end}}: {{.Reason}}</p>
 {{end}}{{end}}{{end}}{{end}}{{with .Land}}<p><button type="button" hx-post="{{.Path}}" hx-vals="{{.Vals}}" hx-target="#land-message" hx-swap="innerHTML" hx-disabled-elt="this">Land</button></p><div id="land-message" role="alert"></div>
 {{end}}{{if not .Candidate.RebuiltAs}}{{with .Candidate.Binding}}<h2>Decide</h2>
 {{template "decision-form" (formOf $.Decisions "approve" "Approve" .)}}{{template "decision-form" (formOf $.Decisions "reject" "Reject" .)}}<div id="message" role="alert"></div>

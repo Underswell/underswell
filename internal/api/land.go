@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"underswell/internal/auth"
+	"underswell/internal/did"
 	"underswell/internal/storage"
 )
 
@@ -33,14 +34,16 @@ var (
 // Landings is the engine's land request: it lands one decision, or says why it settled nothing
 // (ErrNotApproved, ErrLandingUnresolved, ErrLandingNotConfigured, ErrLandingBackup, storage.ErrNoDecision,
 // storage.ErrAttemptOpen while another workflow holds the engine's one slot). accountID is the
-// requester's: the authenticated principal's account id, and nothing else of the principal.
+// requester's: the authenticated principal's account id, and nothing else of the principal. again says
+// that the result was stored before this request, which wrote nothing.
 type Landings interface {
-	Land(ctx context.Context, decisionID, accountID string) error
+	Land(ctx context.Context, decisionID, accountID string) (again bool, err error)
 }
 
 // land serves POST /api/decisions/{id}/land. It takes no body.
 func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 	id := r.PathValue("id")
+	tell(w, did.Refused, did.DecisionThing, id)
 	if !uuid.MatchString(id) {
 		refuse(w, http.StatusNotFound, "unknown decision")
 		return
@@ -52,7 +55,8 @@ func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal)
 	if p.Via != auth.ViaSession && !h.tokenMayLand(w, r, id) {
 		return
 	}
-	switch err := h.landings.Land(r.Context(), id, p.AccountID); {
+	again, err := h.landings.Land(r.Context(), id, p.AccountID)
+	switch {
 	case errors.Is(err, storage.ErrNoDecision):
 		refuse(w, http.StatusNotFound, "unknown decision")
 		return
@@ -66,6 +70,7 @@ func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal)
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "outcome": "backup-failed", "code": "backup-failed"})
 		return
 	case errors.Is(err, ErrLandingUnresolved):
+		tell(w, did.Unknown, did.DecisionThing, id)
 		unresolvedLanding(w)
 		return
 	case errors.Is(err, ErrLandBusy): // another land holds Land's own exclusion (lanes B); no outcome field
@@ -77,9 +82,11 @@ func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal)
 		conflict(w, "attempt-open", "an attempt is already open")
 		return
 	case err != nil:
+		tell(w, did.Unknown, did.DecisionThing, id)
 		h.internal(w, "land", err)
 		return
 	}
+	tell(w, did.Unknown, did.DecisionThing, id) // until the settled result is read
 	res, err := h.settled.LandingResult(r.Context(), id)
 	switch {
 	case errors.Is(err, storage.ErrNoLandingResult):
@@ -87,6 +94,14 @@ func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal)
 	case err != nil:
 		h.internal(w, "read landing result", err)
 	default:
+		outcome := did.Done
+		switch {
+		case res.Outcome == "refused": // asked again too: nothing was ever landed
+			outcome = did.Refused
+		case again:
+			outcome = did.Already
+		}
+		tell(w, outcome, did.DecisionThing, id)
 		writeJSON(w, http.StatusOK, landingJSON(res))
 	}
 }
@@ -119,5 +134,6 @@ func landingJSON(r storage.StoredLandingResult) map[string]any {
 		"decision_id": r.DecisionID, "outcome": r.Outcome, "final_commit": r.FinalCommit, "expected_old": r.ExpectedOld,
 		"observed": r.Observed, "already_there": r.AlreadyThere, "reason": r.Reason, "settled_at": stamp(r.SettledAt),
 		"requested_by": orNull(r.RequestedBy), // migration 018: null is "not recorded"
+		"requested_as": orNull(r.RequestedAs), // migration 035: "person", "bosun", null is "not recorded"
 	}
 }

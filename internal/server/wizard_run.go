@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"underswell/internal/api"
 	"underswell/internal/auth"
 	"underswell/internal/authweb"
 	"underswell/internal/storage"
@@ -14,9 +15,10 @@ import (
 	"underswell/internal/wizard"
 )
 
-// wizardRoutes are the routes the wizard composition adds to the auth routes: the wizard's and the console v2 mount.
-func wizardRoutes(accounts wizard.Accounts, state *wizard.State, log *slog.Logger) []authweb.Route {
-	return append(wizard.Routes(accounts, state, log), webui.Route())
+// wizardRoutes are the routes the wizard composition adds to the auth routes: the wizard's, who did what and the
+// console v2 mount.
+func wizardRoutes(accounts wizard.Accounts, history api.HistoryStore, state *wizard.State, log *slog.Logger) []authweb.Route {
+	return append(append(wizard.Routes(accounts, state, log), api.HistoryRoutes(history, log)...), webui.Route())
 }
 
 // runWizard is the server with no project: it listens on loopback, connects the uw_auth login only and serves the
@@ -42,7 +44,12 @@ func runWizard(ctx context.Context, o Options, out io.Writer) error {
 		return err
 	}
 	defer pool.Close()
-	svc, err := auth.New(auth.Config{Store: storage.NewAuthStore(pool), Key: auth.FileKey(o.TOTPKeyFile), Clock: time.Now})
+	store := storage.NewAuthStore(pool)
+	svc, err := auth.New(auth.Config{Store: store, Key: auth.FileKey(o.TOTPKeyFile), Clock: time.Now})
+	if err != nil {
+		return err
+	}
+	desk, err := newMail(store, auth.FileKey(o.TOTPKeyFile), "http://"+ln.Addr().String(), log)
 	if err != nil {
 		return err
 	}
@@ -52,11 +59,12 @@ func runWizard(ctx context.Context, o Options, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	h, err := authweb.NewHandler(authweb.Config{Service: svc, AllowedHosts: []string{addr}, AllowedOrigins: []string{"http://" + addr},
-		Log: log, Routes: wizardRoutes(svc, state, log)})
+	h, err := authweb.NewHandler(authweb.Config{Service: svc, Mail: desk, AllowedHosts: []string{addr}, AllowedOrigins: []string{"http://" + addr},
+		Log: log, Routes: wizardRoutes(svc, store, state, log), Acts: actsOf(pool)})
 	if err != nil {
 		return err
 	}
+	defer runMail(ctx, desk)()
 	return serve(ctx, ln, h, log)
 }
 

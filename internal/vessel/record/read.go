@@ -19,7 +19,7 @@ func Read(dir string) (State, bool, error) {
 		return State{}, false, nil
 	}
 	if err != nil {
-		return State{}, false, fmt.Errorf("%w: %v", ErrCorrupt, err)
+		return State{}, false, fmt.Errorf("%w: %w", ErrCorrupt, err)
 	}
 	var st State
 	d := json.NewDecoder(bytes.NewReader(b))

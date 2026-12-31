@@ -11,6 +11,7 @@ import (
 
 	"underswell/internal/auth"
 	"underswell/internal/authstate"
+	"underswell/internal/did"
 )
 
 // mintToken is uw-auth mint-pm-token and mint-owner-token: it creates the token file, which must not exist, gives it to
@@ -42,10 +43,19 @@ func mintToken(ctx context.Context, args []string, std IO, open Opener, fail fun
 	if err != nil {
 		return fail(1, "%v%s", err, left)
 	}
-	issued, err := k.mint(svc, ctx, o.Username, ttl)
-	if err != nil {
+	std.line.aboutUser(ctx, store, o.Username)
+	if err := authstate.ValidateBearerTTL(ttl); err != nil {
 		return fail(1, "%v%s", err, left)
 	}
+	issued, err := k.mint(svc, ctx, o.Username, ttl)
+	if certainlyUnchanged(err) {
+		return fail(1, "%v%s", err, left)
+	}
+	if err != nil {
+		// A connection lost while the token was committed leaves it made or not; its secret was only in this process.
+		return fail(1, "%v; it is not known whether a token was made: no file holds it, so nobody can use it; remove the empty file %s and run it again", err, out)
+	}
+	std.line.about(did.Thing{Kind: did.TokenThing, ID: issued.ID})
 	if err := writeToken(f, issued.Token); err != nil {
 		if _, rerr := k.revoke(store, ctx, issued.ID); rerr != nil {
 			return fail(1, "write the token file: %v; revoking %s token %s failed too: %v", err, k.name, issued.ID, rerr)

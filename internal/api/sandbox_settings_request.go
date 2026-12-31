@@ -34,8 +34,9 @@ func parseSandboxRequest(raw map[string]json.RawMessage) (req sandboxRequest, er
 
 // SandboxRefusal is a revision the API refused: the status and the body the POST route answers.
 type SandboxRefusal struct {
-	Status int
-	Body   map[string]any
+	Status  int
+	Body    map[string]any
+	Already bool // the asked value is the current one: nothing was left to do
 }
 
 func (e *SandboxRefusal) Error() string { return fmt.Sprint(e.Body["error"]) }
@@ -48,6 +49,8 @@ func refusal(status int, reason string, more ...any) *SandboxRefusal {
 	return &SandboxRefusal{Status: status, Body: b}
 }
 
+const sandboxThere = "the sandbox settings already have this value"
+
 // checkSandbox checks a revision against the current one and the measure before the write.
 func checkSandbox(req sandboxRequest, cur storage.StoredSandboxSettings, m SandboxMeasure) error {
 	switch {
@@ -58,7 +61,9 @@ func checkSandbox(req sandboxRequest, cur storage.StoredSandboxSettings, m Sandb
 	case req.PrevID != cur.ID:
 		return refusal(http.StatusConflict, "the sandbox settings moved: read them again")
 	case req.ScratchBytes == cur.ScratchBytes:
-		return refusal(http.StatusUnprocessableEntity, "the sandbox settings already have this value")
+		there := refusal(http.StatusUnprocessableEntity, sandboxThere)
+		there.Already = true
+		return there
 	case m.Disk != nil && !req.Confirm && req.ScratchBytes+sandbox.ScratchReserveBytes > m.Disk.AvailBytes:
 		return refusal(http.StatusConflict, "confirm_needed", "scratch_bytes", req.ScratchBytes, "reserve_bytes", sandbox.ScratchReserveBytes, "avail_bytes", m.Disk.AvailBytes)
 	}

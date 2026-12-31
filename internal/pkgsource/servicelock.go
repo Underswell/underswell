@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // locked runs change while holding the file lock of the source id, so that one writer at a time acts on a source and
@@ -93,8 +94,22 @@ func (s Service) clear(ctx context.Context, id string, revision int64, by Actor)
 // drop records the removal of the source, then removes its file.
 func (s Service) drop(ctx context.Context, id string, revision int64, by Actor) (Stored, error) {
 	got, err := s.Store.RemoveSource(ctx, id, revision, by)
+	// The store says "moved" also for a source that is not there: a removal then says both.
+	if errors.Is(err, ErrMoved) && errors.Is(s.liveWithin(ctx, id, revision), ErrNoSource) {
+		err = fmt.Errorf("%w: %w", err, ErrNoSource)
+	}
 	if err != nil {
 		return Stored{}, err
 	}
 	return got, behind(id, got, s.Secrets.Remove(id))
+}
+
+// lookLimit is the time of the read after a refused removal: the source's lock is held, so it is short; a variable, so that it can be made smaller.
+var lookLimit = 5 * time.Second
+
+// liveWithin is live with a time of its own; what it cannot read is not said to be gone.
+func (s Service) liveWithin(ctx context.Context, id string, revision int64) error {
+	ctx, cancel := context.WithTimeout(ctx, lookLimit)
+	defer cancel()
+	return s.live(ctx, id, revision)
 }

@@ -8,11 +8,11 @@ import (
 )
 
 // The sandbox settings' revisions, written as uw_ledger through one port, in the form of the model assignment's
-// (assignment_store.go). A 'console' revision carries the owner's account; a 'flag' revision carries the raw start
-// flag, even when it is empty, and no account.
+// (assignment_store.go). A 'console' revision carries the account of the person; a 'flag' revision carries the raw
+// start flag, even when it is empty, and no account.
 
 var (
-	// ErrSandboxSettingsMoved: the revision does not replace the latest revision, or the account is not the owner's; nothing was stored.
+	// ErrSandboxSettingsMoved: the revision does not replace the latest revision, or the account is not a live one; nothing was stored.
 	ErrSandboxSettingsMoved = errors.New("the sandbox settings moved: the revision does not replace their latest revision")
 	// ErrSandboxSettingsRefused: the revision breaks a check of the table; nothing was stored.
 	ErrSandboxSettingsRefused = errors.New("sandbox settings revision refused")
@@ -24,7 +24,7 @@ type SandboxRevision struct {
 	ScratchBytes int64
 	Source       string
 	FlagRaw      string // the raw start flag, for Source "flag" only
-	AccountID    string // the owner account, for Source "console" only
+	AccountID    string // the person's account, for Source "console" only
 	Reason       string
 }
 

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"underswell/internal/auth"
+	"underswell/internal/did"
 	"underswell/internal/storage"
 )
 
@@ -17,6 +18,7 @@ import (
 // (firm-tasks P3).
 func (h *handler) runTask(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 	id := r.PathValue("id")
+	tell(w, did.Refused, did.TaskThing, id)
 	if !uuid.MatchString(id) {
 		refuse(w, http.StatusNotFound, "unknown task")
 		return
@@ -59,8 +61,10 @@ func (h *handler) runTask(w http.ResponseWriter, r *http.Request, p auth.Princip
 	case errors.Is(err, storage.ErrTaskDecided):
 		refuse(w, http.StatusConflict, "the task has a decision")
 	case err != nil:
+		tell(w, did.Unknown, did.TaskThing, id)
 		h.internal(w, "run task", err)
 	default:
+		tell(w, did.Accepted, did.TaskThing, id)
 		writeJSON(w, http.StatusAccepted, map[string]string{"task_id": created.TaskID, "attempt_id": created.AttemptID})
 	}
 }

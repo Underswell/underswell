@@ -9,16 +9,16 @@ import (
 	"strings"
 	"time"
 
-	"underswell/internal/wizard"
+	"underswell/internal/onekey"
 )
 
 // newPageCode is a setup code for the console's page, with the hash and the expiry that its server is given. The code
 // itself is only printed, by up.
 func newPageCode(env Env) (code, hash string, expires time.Time, err error) {
-	if code, err = wizard.NewCode(rand.Reader); err != nil {
+	if code, err = onekey.NewCode(rand.Reader); err != nil {
 		return "", "", time.Time{}, err
 	}
-	return code, wizard.HashHex(code), env.Now().UTC().Truncate(time.Second).Add(codeLife), nil
+	return code, onekey.HashHex(code), env.Now().UTC().Truncate(time.Second).Add(codeLife), nil
 }
 
 // keptCode is the hash and the expiry of the setup code of the page that exists, read from its arguments: a page that is

@@ -54,6 +54,8 @@ Si prefiere la terminal: `underswell enroll`, y escriba dos veces una contraseñ
 La cuenta que usted ya tenga se conserva, con su nombre de usuario. Al entrar, deje vacío el código TOTP. La sesión
 de la consola dura 24 horas sin actividad y 7 días como máximo. Para cerrarla use **Cerrar sesión**.
 
+Para que entren otras personas, cada una con su cuenta, vea [Más personas](people.md).
+
 ## 4. La consola web
 
 La consola viene con la instalación: la línea de instalación la coloca, y `underswell upgrade` trae la nueva.

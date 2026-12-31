@@ -6,6 +6,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"underswell/internal/onekey"
 )
 
 // Refusals are the installer's closed reasons for a registration it did not apply.
@@ -57,4 +59,4 @@ func (s *State) CodeStatus() string {
 }
 
 // Matches reports whether code is the server's setup code.
-func (s *State) Matches(code string) bool { return Matches(s.hash, code) }
+func (s *State) Matches(code string) bool { return onekey.Matches(s.hash, code) }

@@ -22,6 +22,7 @@ type Counts struct {
 	Short                  bool `json:",omitempty"` // it ends before its end
 	Elsewhere              bool `json:",omitempty"` // read at another place than the one that project.json names
 	Unfit                  bool `json:",omitempty"` // a suite declares totals that its own cases do not have
+	Untold                 bool `json:",omitempty"` // the count may not hold all that the reports tell
 }
 
 // String says the counts in words.
@@ -164,10 +165,31 @@ func junit(data string) (c Counts, whole bool) {
 	return c, whole
 }
 
+// tellable says that a report's root is a report's, and that it tells of no failure that its cases do not hold.
+func tellable(data string) bool {
+	d, seen := xmlDecoder(data), false
+	for {
+		t, err := d.Token()
+		e, ok := t.(xml.StartElement)
+		switch local := e.Name.Local; {
+		case err != nil:
+			return true
+		case ok && local == "testcase":
+			seen = true
+			if slices.ContainsFunc(e.Attr, func(a xml.Attr) bool { return a.Name.Local == "status" && (a.Value == "failed" || a.Value == "error") }) {
+				return false
+			}
+		case ok && !seen && (local == "failure" || local == "error"):
+			return false
+		}
+	}
+}
+
 // test runs one command of the project's tests or checks. Only reports that it wrote are counted, never one
 // that the image already held.
 func (d Docker) test(ctx context.Context, container string, c Commands, name, cmd string, limit time.Duration) (TestRun, []Case) {
-	d.Exec(ctx, container, "sleep 0.05; touch "+d.state()+"/log/mark")
+	// The wait is after the mark: what the command writes in the mark's own clock tick would not count as newer.
+	d.Exec(ctx, container, "touch "+d.state()+"/log/mark; sleep 0.05")
 	t := TestRun{Outcome: d.command(ctx, container, c.User, name, cmd, limit)}
 	var found []Case
 	t.Counts, found = d.count(ctx, container, c.Report, t.whole)
@@ -183,22 +205,23 @@ type reportFile struct{ name, data string }
 
 // reportFiles are the XML and .trx files of the place that the file names (a folder, a file or a pattern, spaces
 // and all), or of the whole project when it is "". read is the command that gives a file's text.
-func (d Docker) reportFiles(ctx context.Context, container, place, more, read string) (files []reportFile) {
+// An error: a file may have been missed.
+func (d Docker) reportFiles(ctx context.Context, container, place, more, read string) (files []reportFile, err error) {
 	from := `find . \( -name node_modules -o -name .git \) -prune -o`
 	if place != "" { // with no IFS an unquoted word is a pattern and is never split
-		from = `shopt -s nullglob globstar; IFS=; for p in $1; do find "$p"`
+		from = `shopt -s nullglob globstar; IFS=; bad=; for p in $1; do find "$p"`
 	}
 	script := from + ` -type f \( -name '*.xml' -o -name '*.trx' \) ` + more + ` -print0`
 	if place != "" {
-		script += "; done"
+		script += ` || bad=1; done; [ -z "$bad" ]`
 	}
 	// Each file once: a pattern can name a folder and the files in it too.
-	script = "{ " + script + `; } | sort -zu | xargs -0 -r sh -c 'for f; do printf "%s\0" "$f"; ` + read + ` "$f" | tr -d "\000"; printf "\0"; done' sh`
-	out, _ := d.run(ctx, nil, "exec", "--user=0:0", "--workdir="+d.dir(), container, "bash", "-c", script, "bash", place)
+	script = "set -o pipefail; { " + script + `; } | sort -zu | xargs -0 -r sh -c 'for f; do printf "%s\0" "$f"; ` + read + ` "$f" | tr -d "\000"; printf "\0"; done' sh`
+	out, err := d.run(ctx, nil, "exec", "--user=0:0", "--workdir="+d.dir(), container, "bash", "-c", script, "bash", place)
 	for parts := strings.Split(out, "\x00"); len(parts) > 1; parts = parts[2:] {
 		files = append(files, reportFile{parts[0], parts[1]})
 	}
-	return files
+	return files, err
 }
 
 // rootName is the name of an XML text's first element, "" when there is none to be read.
@@ -228,7 +251,8 @@ func (d Docker) forgetReports(ctx context.Context, container, place string, keep
 		return nil
 	}
 	var names []string
-	for _, f := range d.reportFiles(ctx, container, place, "", "head -c 65536") {
+	files, _ := d.reportFiles(ctx, container, place, "", "head -c 65536")
+	for _, f := range files {
 		if root := rootName(f.data); root == "testsuite" || root == "testsuites" || strings.HasSuffix(f.name, ".trx") {
 			if keep != nil && keep(f.name) {
 				continue
@@ -254,19 +278,24 @@ func (d Docker) count(ctx context.Context, container, report, output string) (Co
 	for _, place := range places {
 		var c Counts
 		var all []Case
-		for _, f := range d.reportFiles(ctx, container, place, "-newer "+d.state()+"/log/mark", "cat") {
+		files, err := d.reportFiles(ctx, container, place, "-newer "+d.state()+"/log/mark", "cat")
+		for _, f := range files {
 			if strings.HasSuffix(f.name, ".xml") && strings.Contains(f.data, "<testsuite") {
 				one, whole := junit(f.data)
 				if !whole {
 					return Counts{Cut: place == report, Short: place == report && short(f.data)}, nil
 				}
-				c = Counts{Total: c.Total + one.Total, Failed: c.Failed + one.Failed, Skipped: c.Skipped + one.Skipped, Read: c.Read || one.Read, Unfit: c.Unfit || !agrees(f.data)}
+				c = Counts{Total: c.Total + one.Total, Failed: c.Failed + one.Failed, Skipped: c.Skipped + one.Skipped, Read: c.Read || one.Read, Unfit: c.Unfit || !agrees(f.data), Untold: c.Untold || !slices.Contains([]string{"testsuite", "testsuites"}, rootName(f.data)) || !tellable(f.data)}
 				found, _ := cases(f.data)
 				all = append(all, found...)
 			}
 		}
+		c.Untold = c.Untold || err != nil
 		if c.Read {
 			c.Elsewhere = place != report
+			if all == nil && !c.Untold {
+				all = []Case{}
+			}
 			return c, all
 		}
 	}

@@ -13,8 +13,8 @@ import (
 // TrustService is imagetrust.Service, the one apply the host's uw-auth shares.
 type TrustService interface {
 	List(ctx context.Context) ([]imagetrust.Setting, error)
-	Set(ctx context.Context, host, level, reason string, by imagetrust.Actor) (imagetrust.Setting, error)
-	Remove(ctx context.Context, host string, by imagetrust.Actor) (imagetrust.Setting, error)
+	SetSeen(ctx context.Context, host, level, reason string, seen imagetrust.Seen, by imagetrust.Actor) (imagetrust.Setting, error)
+	RemoveSeen(ctx context.Context, host string, seen imagetrust.Seen, by imagetrust.Actor) (imagetrust.Setting, error)
 }
 
 type trustHandler struct {
@@ -23,7 +23,7 @@ type trustHandler struct {
 	reenter Reentry
 }
 
-// trustActor is the change's author: the first account through its browser session.
+// trustActor is the change's author: a person through her browser session.
 func trustActor(p auth.Principal) imagetrust.Actor {
 	return imagetrust.Actor{AccountID: p.AccountID, Via: "session"}
 }
@@ -31,5 +31,5 @@ func trustActor(p auth.Principal) imagetrust.Actor {
 // trustView is a setting as the routes show it.
 func trustView(s imagetrust.Setting) map[string]any {
 	return map[string]any{"id": s.ID, "host": s.Host, "level": s.Level, "reason": s.Reason, "revision": s.Revision,
-		"set_by": s.SetBy, "set_at": s.SetAt, "created_at": s.CreatedAt}
+		"set_by": s.SetBy, "set_via": s.SetVia, "set_at": s.SetAt, "created_at": s.CreatedAt}
 }

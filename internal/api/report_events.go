@@ -33,6 +33,7 @@ var errTooManyRecords = errors.New("too many records")
 // interval is unusable; Ordinal a run's place in its task's workflow.
 type reportEvent struct {
 	ID, TaskID, Outcome, Route, Account, Phase string
+	As                                         string // a landing's requested_as
 	At                                         time.Time
 	Checks                                     []string
 	Seconds                                    float64

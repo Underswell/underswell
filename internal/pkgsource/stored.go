@@ -16,9 +16,12 @@ type Stored struct {
 	CredentialSetBy string    // the account; empty when none
 	Revision        int64
 	CreatedAt       time.Time
+	// Who made the last change of the definition and by which way ("session" or "host"), and the way the credential
+	// was set ("" is none, or not read), both read from the audit rows, those of before migration 035 too.
+	ChangedBy, ChangedVia, CredentialSetVia string
 }
 
-// Actor is who changes a source: the first account, through its browser session or on the host (uw-auth).
+// Actor is who changes a source: a person through her browser session, or the first account on the host (uw-auth).
 type Actor struct{ AccountID, Via string }
 
 // Errors of the store. A message names no value.
@@ -27,8 +30,10 @@ var (
 	ErrMoved = errors.New("the source moved: read it again")
 	// ErrName: a live source has the name already; nothing changed.
 	ErrName = errors.New("a source has this name already")
-	// ErrRefused: the database refused the change (not the first account, a check, nothing changed).
+	// ErrRefused: the database refused the change (a removed or unknown account, a check, nothing changed).
 	ErrRefused = errors.New("the change was refused")
+	// ErrInvalid: the definition or the credential was found not valid before anything was written.
+	ErrInvalid = errors.New("the definition or the credential is not valid")
 )
 
 // Store is the one store of the sources (storage.AuthStore on uw_auth). Every write gives the source as stored
@@ -40,3 +45,9 @@ type Store interface {
 	RemoveSource(ctx context.Context, id string, revision int64, by Actor) (Stored, error)
 	PackageSources(ctx context.Context) ([]Stored, error)
 }
+
+// invalid is ErrInvalid with the words of the check that found it.
+type invalid struct{ error }
+
+func (e invalid) Unwrap() error      { return e.error }
+func (invalid) Is(target error) bool { return target == ErrInvalid }

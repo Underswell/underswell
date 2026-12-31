@@ -86,7 +86,7 @@ func (h *readsHandler) reportRecords(w http.ResponseWriter, r *http.Request, _ a
 			seconds = e.Seconds
 		}
 		rows = append(rows, map[string]any{"id": e.ID, "task_id": orNull(e.TaskID), "at": stamp(e.At), "outcome": e.Outcome,
-			"route": orNull(e.Route), "account_id": orNull(e.Account), "phase": orNull(e.Phase), "checks": checks, "seconds": seconds})
+			"route": orNull(e.Route), "account_id": orNull(e.Account), "requested_as": orNull(e.As), "phase": orNull(e.Phase), "checks": checks, "seconds": seconds})
 	}
 	writeJSON(w, http.StatusOK, p.json(map[string]any{"metric": metric, "total": len(match), "records": rows, "next_cursor": orNull(next)}))
 }

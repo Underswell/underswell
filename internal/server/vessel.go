@@ -63,7 +63,7 @@ func newWithVessel(settings []authweb.Route, c Config, vessel api.VesselJobs, co
 // credential files in dir and the password check of the auth service of c, and the check route over checker (none
 // when it is nil). Run and the checks of the composition both call it.
 func newServed(store settingsStore, dir string, c Config, vessel api.VesselJobs, contacts *listener.Contacts, checker api.SourceChecker) (http.Handler, error) {
-	return newWithVessel(append(settingsFor(store, dir, c.Auth, c.Log), checkRoutes(checker, c.Log)...), c, vessel, contacts)
+	return newWithVessel(append(settingsFor(store, dir, c.Auth, c.Log), append(checkRoutes(checker, c.Log), api.HistoryRoutes(store, c.Log)...)...), c, vessel, contacts)
 }
 
 // vesselJobs is the UW Vessel job service: the store on uw_engine, the settled phases on uw_reader,

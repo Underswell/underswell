@@ -10,10 +10,10 @@ import (
 )
 
 // Plan UT1 (design addendum 3.4): the image trust settings on uw_auth. Each write is one statement, so one implicit
-// transaction with the triggers that bind it to the first account and write its audit row (migration 021).
+// transaction with the triggers that bind it to a live account and write its audit row (migration 021).
 
 const (
-	trustColumns = "id::text, host, level, reason, revision, changed_by::text, set_at, created_at"
+	trustColumns = "id::text, host, level, reason, revision, changed_by::text, set_at, created_at, changed_via"
 	trustInsert  = "INSERT INTO image_trust (host, level, reason, changed_by, changed_via) VALUES ($1, $2, $3, $4, $5) RETURNING " + trustColumns
 	trustWhere   = " WHERE id = $1 AND revision = $2 AND removed_at IS NULL RETURNING " + trustColumns
 	trustUpdate  = "UPDATE image_trust SET level = $3, reason = $4, changed_by = $5, changed_via = $6" + trustWhere
@@ -24,7 +24,7 @@ const (
 // scanTrust reads one row of trustColumns.
 func scanTrust(row pgx.Row) (imagetrust.Setting, error) {
 	var s imagetrust.Setting
-	err := row.Scan(&s.ID, &s.Host, &s.Level, &s.Reason, &s.Revision, &s.SetBy, &s.SetAt, &s.CreatedAt)
+	err := row.Scan(&s.ID, &s.Host, &s.Level, &s.Reason, &s.Revision, &s.SetBy, &s.SetAt, &s.CreatedAt, &s.SetVia)
 	return s, err
 }
 

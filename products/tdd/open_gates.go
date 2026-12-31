@@ -136,7 +136,7 @@ func openGreen(s PhaseSet) product.Judgment {
 		if o.Seen == "failed" {
 			said = "; " + likeFails
 		}
-		return openNo("the command for the new test ends with %d%s:\n%s", o.One.Exit, said, lastLines(o.One.Output))
+		return openNo("the command for the new test ends with %d%s:\n%s%s", o.One.Exit, said, lastLines(o.One.Output), unshown(o))
 	case o.Seen == "failed":
 		return openNo("%s:\n%s", likeFails, lastLines(o.One.Output))
 	case o.Seen == "skipped":

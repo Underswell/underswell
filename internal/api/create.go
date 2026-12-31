@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"underswell/internal/auth"
+	"underswell/internal/did"
 	"underswell/internal/storage"
 )
 
@@ -86,6 +87,7 @@ func validInstruction(in string) string {
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	tell(w, did.Refused, "", "")
 	var body createRequest
 	if err := decode(r, &body); err != nil {
 		refuseBody(w, err, "body must be {project, base_commit, instruction}")
@@ -111,8 +113,10 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request, p auth.Principa
 	case errors.Is(err, ErrUnexpectedMetadata):
 		conflict(w, "unexpected-metadata", "the project repository holds unexpected metadata; the engine log names it")
 	case err != nil:
+		tell(w, did.Unknown, "", "")
 		h.internal(w, "create task", err)
 	default:
+		tell(w, did.Done, did.TaskThing, created.TaskID)
 		writeJSON(w, http.StatusCreated, map[string]string{"task_id": created.TaskID, "attempt_id": created.AttemptID})
 	}
 }

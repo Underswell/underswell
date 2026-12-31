@@ -20,6 +20,15 @@ func (s *Service) find(id string) (Machine, error) {
 	return list[i], nil
 }
 
+// Name is the name of the machine id, "" when there is none or the list is not read.
+func (s *Service) Name(id string) string {
+	m, err := s.find(id)
+	if err != nil {
+		return ""
+	}
+	return m.Name
+}
+
 // Check visits the machine with the saved fingerprint and always gives its row back, whatever the outcome.
 func (s *Service) Check(ctx context.Context, id string) (Machine, error) {
 	m, err := s.find(id)

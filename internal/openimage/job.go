@@ -4,8 +4,13 @@ package openimage
 // and the server start the same job with the arguments made here.
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"encoding/base64"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"slices"
@@ -65,14 +70,65 @@ func (j Job) Args() []string {
 }
 
 // SayEnv carries what the user says to the job: every account of the host can read the arguments of a process.
-const SayEnv = "UW_OPEN_SAY"
+const SayEnv = "UW_OPEN_ENTRIES"
+
+// FormerSayEnv is the variable of a job that an earlier release started: its words are not entries, and are read by
+// the former rule.
+const FormerSayEnv = "UW_OPEN_SAY"
+
+// packedMark begins a value of SayEnv that holds the words packed. No entry of the conversation begins with it: each
+// begins with its speaker.
+const packedMark = "gzip:"
+
+// sayValue is words as SayEnv holds them: as they are, or packed when the variable would not hold them. Huffman codes
+// alone have a bound: at most 10 bits for a byte of the person's text with the indent that its line adds.
+func sayValue(words string) string {
+	if len(words) <= entryMax {
+		return words
+	}
+	var packed bytes.Buffer
+	w, _ := gzip.NewWriterLevel(&packed, gzip.HuffmanOnly) // the level is valid, and a buffer takes every write
+	io.WriteString(w, words)
+	w.Close()
+	return packedMark + base64.StdEncoding.EncodeToString(packed.Bytes())
+}
+
+// ReadSaid reads a value of SayEnv. Words that no entry of the conversation begins are refused: they are not what Join gave.
+func ReadSaid(value string) (string, error) {
+	packed, ok := strings.CutPrefix(value, packedMark)
+	if !ok {
+		return entries(value)
+	}
+	var words []byte
+	r, err := gzip.NewReader(base64.NewDecoder(base64.StdEncoding, strings.NewReader(packed)))
+	if err == nil {
+		words, err = io.ReadAll(r)
+	}
+	if err != nil {
+		return "", fmt.Errorf("the words that this job was given cannot be read: %w", err)
+	}
+	if len(words) == 0 {
+		return "", errNoEntries
+	}
+	return entries(string(words))
+}
+
+var errNoEntries = errors.New("the words that this job was given are not entries of the conversation")
+
+// entries are words as Join gives them: none, or a first line that a speaker begins.
+func entries(words string) (string, error) {
+	if words == "" || strings.HasPrefix(words, TheUser) || strings.HasPrefix(words, UnderswellsNotice+":") {
+		return words, nil
+	}
+	return "", errNoEntries
+}
 
 // Env is what the docker client's environment holds when it starts the job; the job takes it from there.
 func (j Job) Env() []string {
 	if j.Words == "" {
 		return nil
 	}
-	return []string{SayEnv + "=" + j.Words}
+	return []string{SayEnv + "=" + sayValue(j.Words)}
 }
 
 // NameTaken says whether docker run failed because a container of that name is there: the name is the lock that
@@ -128,15 +184,38 @@ func (d Docker) byProject(ctx context.Context, project string) (map[string][]Ima
 // talkShown is how much of the end of a conversation is shown.
 const talkShown = 256 << 10
 
-// Conversation is the end of the conversation that an image holds; an image without one holds "".
+// Conversation is the end of the conversation that an image holds; an image without one holds "". The image is asked
+// for the file's length, where its first whole line of the form starts, and one byte more than is shown, which says
+// whether the cut splits a line. A part that fails, or an answer that is not all of it, is an error.
 func (d Docker) Conversation(ctx context.Context, image string) (string, error) {
-	out, err := d.most(talkShown).run(ctx, nil, "run", "--rm", "--network=none", "--entrypoint=sh", image, "-c",
-		"if [ -e "+talkFile+" ]; then tail -c "+strconv.Itoa(talkShown)+" "+talkFile+"; fi")
+	shown := strconv.Itoa(talkShown + 1)
+	out, err := d.most(talkShown+64).run(ctx, nil, "run", "--rm", "--network=none", "--entrypoint=sh", image, "-c",
+		"set -e; [ -e "+talkFile+" ] || { echo 0 -1; exit 0; }; n=$(wc -c <"+talkFile+"); "+
+			"at=$(LC_ALL=C awk '$0 == \""+FormMark+"\" { print o+0; exit } { o += length($0) + 1 }' "+talkFile+"); "+
+			"echo $n ${at:--1}; tail -c "+shown+" "+talkFile)
 	if errors.Is(err, errTooMuch) {
 		return "the conversation cannot be shown: " + errTooMuch.Error() + "\n", nil
 	}
-	if len(out) == talkShown { // the first line is a part of one
-		_, out, _ = strings.Cut(out, "\n")
+	if err != nil {
+		return "", err
 	}
-	return out, err
+	head, text, ok := strings.Cut(out, "\n")
+	var size, mark int
+	if _, err := fmt.Sscan(head, &size, &mark); !ok || err != nil || len(text) != min(size, talkShown+1) {
+		return "", errors.New("the conversation could not be read whole")
+	}
+	if size <= talkShown {
+		return text, nil
+	}
+	cut := size - talkShown // where the part that is shown starts
+	whole := text[0] == '\n'
+	text = text[1:]
+	if !whole {
+		_, rest, _ := strings.Cut(text, "\n")
+		cut, text = cut+len(text)-len(rest), rest
+	}
+	if mark >= 0 && mark < cut { // the line of the form stands in the part left out
+		text = FormMark + "\n" + text
+	}
+	return text, nil
 }

@@ -5,17 +5,26 @@ import (
 	"errors"
 )
 
+// foreignStartup is the startup preflight's failure when another server instance answered.
+type foreignStartup struct{}
+
+func (foreignStartup) Error() string { return "macOS startup preflight failed" }
+func (foreignStartup) Unwrap() error { return ErrPinMismatch }
+
 // macStartupPreflight runs the existing preflight checks with the Darwin job account census
 // once, for use after held workspace and account recovery and before drain clearing or
 // discovery; only when the local checks pass is the hello retried. It refuses a canceled
 // context before any work, and refuses cancellation after the checks, an empty result or any
-// failed check, always with the same plain error.
+// failed check, always with the same plain text; another server instance is also an ErrPinMismatch.
 func (r *Runner) macStartupPreflight(ctx context.Context, freeBytes int64) error {
 	failed := errors.New("macOS startup preflight failed")
 	if ctx.Err() != nil {
 		return failed
 	}
 	checks := r.preflightChecks(ctx, freeBytes, func(j macJudgment) Check { return r.preflightProcessBoundary(true, j) }, true)
+	if ctx.Err() == nil && r.Client.stopped {
+		return foreignStartup{}
+	}
 	if ctx.Err() != nil || !macStartupChecksPass(checks) {
 		return failed
 	}

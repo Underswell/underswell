@@ -42,5 +42,8 @@ func SaveToolPins(dir string, policy []byte, text string) error {
 	if err := os.WriteFile(tmp, []byte(text), 0o644); err != nil { // no secret: the application reads it through a bind mount
 		return err
 	}
+	if err := os.Chmod(tmp, 0o644); err != nil { // the umask of who runs the command may have taken the reading away
+		return err
+	}
 	return os.Rename(tmp, toolPinsPath(dir))
 }

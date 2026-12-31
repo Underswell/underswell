@@ -19,10 +19,16 @@ const projectlessRefusal = "this installation has no registered project: an upgr
 // listedContainer is the whole answer of a listing that names one container or none, by its full ID.
 var listedContainer = regexp.MustCompile("^(?:[0-9a-f]{64}\n?)?$")
 
-// hasOpenImages says whether the daemon shows an open project; a daemon that does not answer shows none.
-func hasOpenImages(ctx context.Context, env Env) bool {
+// hasOpenImages says whether the daemon shows an open project; a daemon that does not answer is an error, not none.
+func hasOpenImages(ctx context.Context, env Env) (bool, error) {
 	res, err := env.Runner.Run(ctx, docker(openimage.ListArgs("")...))
-	return err == nil && res.Exit == 0 && strings.TrimSpace(res.Stdout) != ""
+	if err == nil && res.Exit != 0 {
+		err = fmt.Errorf("docker ended with status %d: %s", res.Exit, strings.TrimSpace(res.Stderr))
+	}
+	if err != nil {
+		return false, fmt.Errorf("Docker did not list the open projects, so nothing was changed; next: see that Docker answers and run the command again: %w", err)
+	}
+	return strings.TrimSpace(res.Stdout) != "", nil
 }
 
 // refuseProjectless refuses a check or a rollback of an installation with no registered project (limit

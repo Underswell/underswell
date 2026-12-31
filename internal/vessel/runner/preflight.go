@@ -77,9 +77,11 @@ func (r *Runner) preflightChecks(ctx context.Context, freeBytes int64, boundary 
 	if judged.run {
 		out = append(out, r.macRoleChecksOf(ctx, judged)...)
 	}
-	_, ok, err := r.Store.Load()
+	st, ok, err := r.readSlot(ctx)
 	add("slot record readable", err, fmt.Sprintf("held %v", ok))
-	out = append(out, r.preflightHelloFor(ctx, startup && macStartupChecksPass(out))...)
+	if err == nil { // a slot that does not read sends nothing
+		out = append(out, r.preflightHelloFor(ctx, st, startup && macStartupChecksPass(out))...)
+	}
 	for _, t := range r.Cfg.ProbeTools() {
 		add("tool "+t.Name, boolErr(t.Path != "", "not found on PATH"), t.Path+" "+t.VersionLine)
 	}

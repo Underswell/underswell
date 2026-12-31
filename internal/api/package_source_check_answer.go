@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"underswell/internal/did"
 
 	"underswell/internal/pkgsource"
 )
@@ -22,9 +23,11 @@ func (h *checkHandler) refused(w http.ResponseWriter, id string, err error) {
 		refuse(w, http.StatusTooManyRequests, pkgsource.ErrCheckBusy.Error())
 	case errors.Is(err, pkgsource.ErrProbeFailed):
 		h.log.Error("a package source probe could not run", "source", id)
+		tell(w, did.Unknown, "", "")
 		refuse(w, http.StatusBadGateway, pkgsource.ErrProbeFailed.Error())
 	default: // the error is not logged: a port may word it with a value; the source id finds the cause
 		h.log.Error("a package source check failed", "source", id)
+		tell(w, did.Unknown, "", "")
 		refuse(w, http.StatusInternalServerError, "the check failed")
 	}
 }

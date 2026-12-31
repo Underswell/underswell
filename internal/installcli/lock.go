@@ -95,7 +95,7 @@ func refuseOpen(dir string) error {
 // value only read.
 func changes(c Command) bool {
 	switch c.Name {
-	case "up", "down", "wizard", "enroll", "login", "project add", "project open", "project say", "project deliver", "project sync", "project exclude", "sources":
+	case "up", "down", "wizard", "enroll", "password-link", "login", "project add", "project open", "project say", "project deliver", "project sync", "project exclude", "sources":
 		return true
 	case "profile", "port", "limits", "console":
 		return c.Value != ""

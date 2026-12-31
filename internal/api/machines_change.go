@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"underswell/internal/did"
 
 	"underswell/internal/auth"
 	"underswell/internal/machines"
@@ -25,6 +26,7 @@ func bare(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (h *machineHandler) checkMachine(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	tell(w, did.Refused, "", "") // until the part that does the work says otherwise
 	if !bare(w, r) || !h.there(w) {
 		return
 	}
@@ -33,22 +35,29 @@ func (h *machineHandler) checkMachine(w http.ResponseWriter, r *http.Request, _ 
 		h.machineFailed(w, "check a machine", err)
 		return
 	}
+	tellThing(w, did.Done, machineThing(m.ID, m.Name))
 	h.row(w, r, m)
 }
 
 func (h *machineHandler) removeMachine(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	tell(w, did.Refused, "", "") // until the part that does the work says otherwise
 	if !bare(w, r) || !h.there(w) {
 		return
 	}
+	name := h.machines.Name(r.PathValue("id")) // the row is gone after the removal
 	projects, unread, err := h.machines.Remove(r.Context(), r.PathValue("id"))
 	if errors.Is(err, machines.ErrBusy) {
 		refuse(w, http.StatusConflict, machines.ErrBusy.Error()+": "+strings.Join(projects, ", "))
 		return
 	}
+	if errors.Is(err, machines.ErrUnknown) {
+		tell(w, did.Already, "", "") // it is not there: nothing was refused
+	}
 	if err != nil {
 		h.machineFailed(w, "remove a machine", err)
 		return
 	}
+	tellThing(w, did.Done, machineThing(r.PathValue("id"), name))
 	answer := map[string]any{}
 	if len(projects) > 0 {
 		answer["keys_left"] = projects
@@ -62,6 +71,7 @@ func (h *machineHandler) removeMachine(w http.ResponseWriter, r *http.Request, _
 // acceptMachine takes a new fingerprint over the one that the page showed; when that one is no longer it, the row
 // of now comes with the refusal.
 func (h *machineHandler) acceptMachine(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	tell(w, did.Refused, "", "") // until the part that does the work says otherwise
 	var body struct {
 		Was         string `json:"was"`
 		Fingerprint string `json:"fingerprint"`
@@ -75,6 +85,9 @@ func (h *machineHandler) acceptMachine(w http.ResponseWriter, r *http.Request, _
 	}
 	m, err := h.machines.Accept(r.Context(), r.PathValue("id"), body.Was, body.Fingerprint)
 	if errors.Is(err, machines.ErrMoved) {
+		if body.Fingerprint != "" && (body.Fingerprint == m.KeyPrint || body.Fingerprint == machines.Fingerprint(m.HostKey)) {
+			tellThing(w, did.Already, machineThing(m.ID, m.Name))
+		}
 		writeJSON(w, http.StatusConflict, map[string]any{"error": machines.ErrMoved.Error(), "machine": h.machines.Row(r.Context(), m)})
 		return
 	}
@@ -82,6 +95,7 @@ func (h *machineHandler) acceptMachine(w http.ResponseWriter, r *http.Request, _
 		h.machineFailed(w, "accept a fingerprint", err)
 		return
 	}
+	tellThing(w, did.Done, machineThing(m.ID, m.Name))
 	// The volumes before the row: a project published in between is in one of the two.
 	left, unread := h.machines.Copies(r.Context(), m)
 	view := h.machines.Row(r.Context(), m)

@@ -22,6 +22,7 @@ import (
 	"underswell/internal/api"
 	"underswell/internal/auth"
 	"underswell/internal/authweb"
+	"underswell/internal/did"
 	"underswell/internal/storage"
 )
 
@@ -117,22 +118,33 @@ func routeTable(h *handler) []authweb.Route {
 	// The new-task form takes the task-create body limit.
 	newTask := route(http.MethodPost, TasksPath, authweb.BrowserSession, h.create)
 	newTask.BodyLimit = authweb.TaskCreateBodyLimit
+	newTask.Act = did.Asked
+	// acted is a POST that the guard writes a line for.
+	acted := func(path string, act did.Act, handle func(http.ResponseWriter, *http.Request, auth.Principal)) authweb.Route {
+		r := route(http.MethodPost, path, authweb.BrowserSession, handle)
+		r.Act = act
+		return r
+	}
+	signIn := route(http.MethodPost, SignInPath, authweb.Public, h.signIn)
+	signIn.ByWork = true
+	activity := route(http.MethodPost, ActivityPath, authweb.BrowserSession, h.activity)
+	activity.NotAct = true
 	return []authweb.Route{
 		route(http.MethodGet, HTMXPath, authweb.PublicAsset, h.htmx),
 		route(http.MethodGet, SignInPath, authweb.Public, h.signInPage),
-		route(http.MethodPost, SignInPath, authweb.Public, h.signIn),
+		signIn,
 		route(http.MethodGet, TasksPath, authweb.BrowserSession, h.newTaskPage),
 		newTask,
 		route(http.MethodGet, RunPath, authweb.BrowserSession, h.runPage),
 		route(http.MethodGet, FragmentPath, authweb.BrowserSession, h.fragment),
-		route(http.MethodPost, ActivityPath, authweb.BrowserSession, h.activity),
-		route(http.MethodPost, SignOutPath, authweb.BrowserSession, h.signOut),
+		activity,
+		acted(SignOutPath, did.SignedOut, h.signOut),
 		route(http.MethodGet, ReviewPath, authweb.BrowserSession, h.reviewPage),
-		route(http.MethodPost, DecisionsPath, authweb.BrowserSession, h.decide),
+		acted(DecisionsPath, did.Decided, h.decide),
 		route(http.MethodGet, PlannerPath, authweb.BrowserSession, h.plannerPage),
-		route(http.MethodPost, PlannerSwitchPath, authweb.BrowserSession, h.flipSwitch),
+		acted(PlannerSwitchPath, did.PlannerSwitchSet, h.flipSwitch),
 		route(http.MethodGet, AssignmentPath, authweb.BrowserSession, h.assignmentPage),
-		route(http.MethodPost, AssignmentRevisionsPath, authweb.BrowserSession, h.storeAssignment),
+		acted(AssignmentRevisionsPath, did.ModelsSet, h.storeAssignment),
 	}
 }
 
@@ -232,6 +244,7 @@ func (h *handler) run(w http.ResponseWriter, r *http.Request, unknown string) (a
 // ---- the form routes of a session ----
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	say(w, did.Refused, "", "") // until the part that does the work says otherwise
 	f, ok := h.formWith(w, r, []string{"instruction"}, "base_commit", "product_input")
 	if !ok {
 		return
@@ -256,6 +269,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request, p auth.Principa
 	case err != nil:
 		h.internal(w, "create task", err)
 	default:
+		say(w, did.Done, did.TaskThing, created.TaskID)
 		w.Header().Set("HX-Redirect", "/console/runs/"+created.AttemptID)
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -274,6 +288,7 @@ func (h *handler) activity(w http.ResponseWriter, r *http.Request, _ auth.Princi
 }
 
 func (h *handler) signOut(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	say(w, did.Refused, "", "")
 	if _, ok := h.form(w, r); !ok {
 		return
 	}
@@ -281,6 +296,7 @@ func (h *handler) signOut(w http.ResponseWriter, r *http.Request, _ auth.Princip
 		h.sessionFailed(w, "sign out", err)
 		return
 	}
+	say(w, did.Done, "", "")
 	http.SetCookie(w, authweb.ClearedSessionCookie(r))
 	w.Header().Set("HX-Redirect", SignInPath)
 	w.WriteHeader(http.StatusNoContent)

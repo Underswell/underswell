@@ -8,7 +8,7 @@ import (
 	"underswell/internal/storage"
 )
 
-// The Planner switch. The POST flips it, for the first account's browser session only
+// The Planner switch. The POST flips it, for a signed-in person's browser session only
 // (planner_switch_flip.go); the GET reads it and writes nothing.
 
 // SwitchPath is the switch's route; switchHistory is how many flips a read returns.
@@ -64,25 +64,25 @@ func switchJSON(flips []storage.StoredSwitchFlip) map[string]any {
 
 // checkFlip checks a flip against the latest flip before the write. SW4b: a flip is checked before
 // the write. (checked)
-func checkFlip(req SwitchRequest, latest []storage.StoredSwitchFlip, p auth.Principal) (storage.SwitchFlip, int, string) {
-	if p.Via != auth.ViaSession || !p.First {
-		return storage.SwitchFlip{}, http.StatusForbidden, "only the first account's browser session can flip the switch"
+func checkFlip(req SwitchRequest, latest []storage.StoredSwitchFlip, p auth.Principal) (flip storage.SwitchFlip, status int, reason string, already bool) {
+	if !p.Person() {
+		return storage.SwitchFlip{}, http.StatusForbidden, "only a signed-in person's browser session can flip the switch", false
 	}
 	if req.State != "on" && req.State != "off" {
-		return storage.SwitchFlip{}, http.StatusUnprocessableEntity, "state must be on or off"
+		return storage.SwitchFlip{}, http.StatusUnprocessableEntity, "state must be on or off", false
 	}
 	if len(req.Reason) < 1 || len(req.Reason) > 512 {
-		return storage.SwitchFlip{}, http.StatusUnprocessableEntity, "reason must be 1 to 512 bytes"
+		return storage.SwitchFlip{}, http.StatusUnprocessableEntity, "reason must be 1 to 512 bytes", false
 	}
 	latestID := int64(0)
 	if len(latest) > 0 {
 		latestID = latest[0].ID
 	}
 	if req.PrevID != latestID {
-		return storage.SwitchFlip{}, http.StatusConflict, "the switch moved: read it again"
+		return storage.SwitchFlip{}, http.StatusConflict, "the switch moved: read it again", req.State == storage.SwitchState(latest, nil)
 	}
 	if req.State == storage.SwitchState(latest, nil) {
-		return storage.SwitchFlip{}, http.StatusUnprocessableEntity, "the switch is already in that state"
+		return storage.SwitchFlip{}, http.StatusUnprocessableEntity, switchThere, true
 	}
-	return storage.SwitchFlip{PrevID: req.PrevID, State: req.State, AccountID: p.AccountID, Reason: req.Reason}, 0, ""
+	return storage.SwitchFlip{PrevID: req.PrevID, State: req.State, AccountID: p.AccountID, Reason: req.Reason}, 0, "", false
 }

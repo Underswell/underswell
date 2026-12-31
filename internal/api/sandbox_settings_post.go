@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"underswell/internal/did"
 
 	"underswell/internal/auth"
 	"underswell/internal/authweb"
@@ -14,6 +15,7 @@ import (
 // The POST route's handler.
 
 func (h *sandboxHandler) store(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	tell(w, did.Refused, "", "") // until the part that does the work says otherwise
 	if err := authorizeSandbox(p); err != nil {
 		writeRefusal(w, err)
 		return
@@ -32,12 +34,16 @@ func (h *sandboxHandler) store(w http.ResponseWriter, r *http.Request, p auth.Pr
 	var ref *SandboxRefusal
 	switch {
 	case errors.As(err, &ref):
+		if ref.Already {
+			tell(w, did.Already, "", "")
+		}
 		writeJSON(w, ref.Status, ref.Body)
 		return
 	case err != nil:
 		h.internal(w, "store the sandbox settings", err)
 		return
 	}
+	tell(w, did.Done, "", "")
 	m := h.measure()
 	out := sandboxSettingsJSON(next, m)
 	if d := m.Disk; d != nil && int64(m.Slots)*next.ScratchBytes+sandbox.ScratchReserveBytes > d.AvailBytes {
@@ -55,7 +61,7 @@ func writeRefusal(w http.ResponseWriter, err error) {
 
 func sandboxRoutes(h *sandboxHandler) []authweb.Route {
 	return []authweb.Route{
-		{Method: http.MethodPost, Path: SandboxSettingsPath, Auth: authweb.BrowserSession, Handle: h.store},
+		{Method: http.MethodPost, Path: SandboxSettingsPath, Auth: authweb.BrowserSession, Act: did.SandboxLimitsSet, Handle: h.store},
 		{Method: http.MethodGet, Path: SandboxSettingsPath, Auth: authweb.SessionOrAnyBearer, Handle: h.read},
 	}
 }

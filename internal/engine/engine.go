@@ -867,7 +867,7 @@ func (e *Engine) stderrTail(ctx context.Context, a *attempt) string {
 	return ": " + tail
 }
 
-// resultCause is the kept result's bounded fields for a nonzero exit (the ATDD pilot). Only Claude's
+// resultCause is the kept result's bounded fields for a nonzero exit. Only Claude's
 // error_max_turns names the engine's --max-turns; a success result contradicts the exit.
 func (e *Engine) resultCause(a *attempt) string {
 	r := a.verdict.Result

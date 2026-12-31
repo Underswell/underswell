@@ -113,6 +113,7 @@ The web console and Bosun are free and closed; each has its own short licence
 - [First steps with Bosun](docs/en/first-steps-bosun.md)
 - [First steps with the console: two examples in Python](docs/en/first-steps-python.md)
 - [Write a task](docs/en/writing-a-task.md)
+- [More people: users, mail and who did what](docs/en/people.md)
 - [Run the project on another machine](docs/en/prepare-a-machine.md)
 - [Report a problem](CONTRIBUTING.md)
 

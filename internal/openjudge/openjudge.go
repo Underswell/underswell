@@ -38,6 +38,8 @@ type Judge struct {
 
 	silent bool // the last test command ended with 0 and wrote no report
 	empty  bool // it ended with 0 and showed no case: the status is not its own
+	// unshown: the command for one case wrote a report that can be read and counted, and no case of it could be the asked one.
+	unshown bool
 }
 
 // The files whose change means that the installed dependencies may be old.
@@ -141,7 +143,7 @@ func (j Judge) Run(ctx context.Context) (r openresult.Result, err error) {
 		return r, ctx.Err()
 	}
 	r.Proof = &openresult.Proof{} // from here on a command's output cannot write it: only what is counted below
-	elsewhere, asked := false, j.Test
+	elsewhere, asked, after := false, j.Test, j.Phase == "green"
 	if cmd := j.c.OneFor(asked.File); cmd == "" {
 		r.One = openresult.Run{Exit: 127, Output: "/uw/project.json has no test_one for " + j.Test.File}
 	} else {
@@ -152,9 +154,11 @@ func (j Judge) Run(ctx context.Context) (r openresult.Result, err error) {
 		if j.evidence(one.Counts, cases) {
 			r.Proof.Named = openimage.Proven(cases, asked.File, asked.Name, false)
 		}
+		// Only with the change, after a status of 1 to 123, is it asked whether the report has no case of the name.
+		j.unshown = after && r.One.Exit > 0 && r.One.Exit <= 123 && j.read(one.Counts, cases) && noCaseOf(r.Proof.Named, cases, asked.File, asked.Name)
 		r.Proof.Retried, r.Proof.Unfit = retried(cases), j.unfit(one.Counts)
 	}
-	if j.Phase == "green" {
+	if after {
 		r.Proof.NotBuilt = false // it is said of the run before the change alone
 		if elsewhere && r.Seen == "passed" {
 			r.Seen = "" // any file of the project may be there: no proof of a pass, but a failure or a skip still counts
@@ -322,6 +326,9 @@ func (j *Judge) all(ctx context.Context, r *openresult.Result) error {
 	reported := false                                   // the last suite's counts are of the named report
 	var every, last []openimage.Case                    // of the named report: of the change's runs of the suite; of the last
 	asked := j.Test
+	broke := false // a run of the whole suite of the change failed, or passed no case
+	// Deferred: after what settles the failures.
+	defer func() { j.showWhole(r, every, broke) }()
 	run := func(cmd string) openimage.TestRun {
 		if !whole { // a check has no tests to show: its place says so, whatever the test command's text is
 			t, cases := j.d.Test(ctx, j.c, "test", cmd)
@@ -392,8 +399,10 @@ func (j *Judge) all(ctx context.Context, r *openresult.Result) error {
 		if whole && reported {
 			r.Proof.Reported++
 			every = append(every, last...) // not of the second run, nor of the one before the change
+			broke = broke || now.Counts.Untold || !slices.ContainsFunc(last, passedCase)
 		}
 		r.All = append(r.All, counted(now))
+		broke = broke || whole && failed(now)
 		if !failed(now) {
 			continue
 		}

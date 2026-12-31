@@ -42,6 +42,8 @@ if ! printf '%s' "$git_sha" | grep -Eqx '[0-9a-f]{64}'; then
   echo "build-install-images: images/uw-core/git.pin holds no SHA-256 of git $git_version; refusing to build uw-core" >&2
   exit 1
 fi
+# UW_VERSION, the release's name (scripts/release-install.sh), is linked into the server.
+[ -z "${UW_VERSION:-}" ] || export GOFLAGS="-ldflags=-X=underswell/internal/newer.release=$UW_VERSION"
 mkdir -p build/install
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o build/install/underswell ./internal/server/cmd/underswell
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o build/install/uw-setup ./internal/setupcmd/cmd/uw-setup

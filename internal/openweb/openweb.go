@@ -64,6 +64,8 @@ type Example struct {
 type Entry struct {
 	Who  string `json:"who"`
 	Text string `json:"text"`
+	// By is who said the words of a User: a user name, openimage.FromHost, or absent when nobody is known.
+	By string `json:"by,omitempty"`
 }
 
 // Conversation is one project with what was said about it.
@@ -75,8 +77,10 @@ type Conversation struct {
 	Entries  []Entry  `json:"entries"`
 	Lines    []string `json:"lines"`   // of the last job, and of the start after it
 	Waiting  []string `json:"waiting"` // what the user said that no job has taken yet, oldest first
-	Says     []string `json:"says"`    // the agent's messages of the turn it works on
-	Runs     string   `json:"runs"`    // the last command of that turn, "" when none
+	// WaitingBy is who said each of Waiting, at the same place; "" when nobody is known.
+	WaitingBy []string `json:"waiting_by"`
+	Says      []string `json:"says"` // the agent's messages of the turn it works on
+	Runs      string   `json:"runs"` // the last command of that turn, "" when none
 }
 
 // Service acts on the open projects of the daemon.
@@ -121,6 +125,7 @@ var askLimit = time.Minute
 type job struct {
 	id, status, created, words string
 	exit                       int
+	former                     bool     // an earlier release started it: words are not entries
 	said                       []string // the IDs of the messages that words are made of
 }
 
@@ -154,7 +159,9 @@ func (s *Service) jobAt(ctx context.Context, container string) (job, error) {
 	}
 	for _, v := range in.Config.Env {
 		if words, ok := strings.CutPrefix(v, openimage.SayEnv+"="); ok {
-			j.words = words
+			j.words, _ = openimage.ReadSaid(words) // one that cannot be read shows nothing: the job says why it failed
+		} else if words, ok := strings.CutPrefix(v, openimage.FormerSayEnv+"="); ok {
+			j.words, j.former = words, true
 		}
 	}
 	j.said = openimage.Given(in.Config.Cmd)
@@ -292,22 +299,48 @@ var prefixes = []struct{ prefix, who string }{
 	{"the user: ", User}, {"the agent asks: ", Question}, {"the agent: ", Agent}, {"Underswell's repeat:", Underswell},
 }
 
+// speaker is the start of an entry of the form that begins at openimage.FormMark.
+var speaker = regexp.MustCompile(`^(the user(?: ([a-z0-9._-]{1,64}|@host))?|the agent asks|the agent|Underswell's repeat|Underswell's notice):(?: |$)`)
+
 // parse reads a conversation: a line that begins with who speaks starts an entry, every other line goes on with it.
+// Up to the first openimage.FormMark the lines are read as earlier releases wrote them, where nobody is ever named;
+// after it by the form that names the user and moves the further lines of an entry in by two spaces.
 func parse(talk string) []Entry {
 	entries := []Entry{}
+	marked := false
 next:
 	for _, line := range strings.Split(strings.TrimRight(talk, "\n"), "\n") {
-		for _, p := range prefixes {
-			if rest, ok := strings.CutPrefix(line, p.prefix); ok {
-				entries = append(entries, Entry{p.who, strings.TrimSpace(rest)})
-				continue next
+		if line == openimage.FormMark {
+			marked = true
+			continue
+		}
+		if !marked {
+			for _, p := range prefixes {
+				if rest, ok := strings.CutPrefix(line, p.prefix); ok {
+					entries = append(entries, Entry{Who: p.who, Text: strings.TrimSpace(rest)})
+					continue next
+				}
 			}
+		} else if m := speaker.FindStringSubmatch(line); m != nil {
+			e := Entry{Who: User, Text: strings.TrimSpace(line[len(m[0]):]), By: m[2]}
+			switch m[1] {
+			case "the agent asks":
+				e.Who = Question
+			case "the agent":
+				e.Who = Agent
+			case openimage.UnderswellsRepeat, openimage.UnderswellsNotice:
+				e.Who = Underswell
+			}
+			entries = append(entries, e)
+			continue
+		} else {
+			line = strings.TrimPrefix(line, "  ")
 		}
 		switch n := len(entries); {
 		case n > 0:
 			entries[n-1].Text = strings.TrimPrefix(entries[n-1].Text+"\n"+line, "\n")
 		case line != "":
-			entries = append(entries, Entry{Underswell, line})
+			entries = append(entries, Entry{Who: Underswell, Text: line})
 		}
 	}
 	return entries
@@ -315,7 +348,7 @@ next:
 
 // read is the project's conversation and state from its images, its job and its run container.
 func (s *Service) read(ctx context.Context, name string, images []openimage.Image) (Conversation, job, error) {
-	c := Conversation{Project: Project{Name: name, Registered: name == s.Registered}, Lines: []string{}, Waiting: []string{}, Says: []string{}}
+	c := Conversation{Project: Project{Name: name, Registered: name == s.Registered}, Lines: []string{}, Waiting: []string{}, WaitingBy: []string{}, Says: []string{}}
 	// Before the job: a message that a job takes meanwhile is then seen twice for a moment, never not at all.
 	waiting, err := openimage.Waiting(ctx, s.Docker.Output, openimage.JobName(s.Docker.Prefix, name))
 	if err != nil {
@@ -335,7 +368,7 @@ func (s *Service) read(ctx context.Context, name string, images []openimage.Imag
 	held := func(id string) bool { return slices.Contains(told, id) }
 	for _, m := range waiting {
 		if !held(m.ID) && !slices.Contains(j.said, m.ID) {
-			c.Waiting = append(c.Waiting, m.Words)
+			c.Waiting, c.WaitingBy = append(c.Waiting, m.Words), append(c.WaitingBy, m.By)
 		}
 	}
 	talk, err := s.talk(ctx, newest.ID)
@@ -345,7 +378,18 @@ func (s *Service) read(ctx context.Context, name string, images []openimage.Imag
 	c.Entries = parse(talk)
 	// The words that started a job are in no image until its first turn ends.
 	if j.words != "" && slices.ContainsFunc(j.said, func(id string) bool { return !held(id) }) {
-		c.Entries = append(c.Entries, parse("the user: "+j.words)...)
+		if j.former {
+			// Known limit: a job of the version before, cut in the middle across an upgrade, may show a message twice.
+			c.Entries = append(c.Entries, parse("the user: "+j.words)...)
+		} else {
+			// One entry for each message, in the order of its ID: only those that no image has. The image's own
+			// entry and its receipt are two writes, as before: a job cut between them gives that message again.
+			for i, e := range parse(openimage.FormMark + "\n" + j.words) {
+				if i >= len(j.said) || !held(j.said[i]) {
+					c.Entries = append(c.Entries, e)
+				}
+			}
+		}
 	}
 	runs := newest // what a new task runs in, as openimage's Newest: the newest that passed, or else the newest
 	for _, i := range slices.Backward(images) {
@@ -474,11 +518,14 @@ func live(logs string) (says []string, runs string) {
 
 // Say keeps the user's words and starts the next job with them, as `underswell project say` does, and runs what
 // it ends with. While a job works they wait for its end.
-func (s *Service) Say(ctx context.Context, name, words string) error {
+func (s *Service) Say(ctx context.Context, name, by, words string) error {
 	if _, err := s.images(ctx, name); err != nil {
 		return err
 	}
-	ctx = context.WithoutCancel(ctx) // a job that is half started is worse than one that is started
+	ctx = context.WithoutCancel(ctx)                     // a job that is half started is worse than one that is started
+	if err := openimage.TooLong(by, words); err != nil { // before the Stop is taken away
+		return err
+	}
 	job := openimage.JobName(s.Docker.Prefix, name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -500,7 +547,7 @@ func (s *Service) Say(ctx context.Context, name, words string) error {
 	if err := openimage.Release(ctx, s.Docker.Output, job); err != nil {
 		return err
 	}
-	said, err := openimage.KeepSaid(ctx, s.Docker.Output, job, words)
+	said, err := openimage.KeepSaid(ctx, s.Docker.Output, job, by, words)
 	if err != nil {
 		return openimage.Unsure(stays(err), name)
 	}

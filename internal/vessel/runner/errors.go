@@ -23,8 +23,8 @@ func (e *HTTPError) Error() string {
 	return fmt.Sprintf("runner: server answered %d: %s", e.Status, e.Body)
 }
 
-// Retryable reports an error that a retry with the same ids may cure: not a 401, not a final answer.
+// Retryable reports an error that a retry with the same ids may cure: not a 401, not a refusal of the pin, not a final answer.
 func Retryable(err error) bool {
 	var h *HTTPError
-	return err != nil && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrStopped) && !errors.As(err, &h) && !errors.Is(err, context.Canceled)
+	return err != nil && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrStopped) && !errors.Is(err, ErrPinMismatch) && !errors.Is(err, ErrPinMissing) && !errors.Is(err, ErrPinUnread) && !errors.Is(err, ErrPinChanged) && !errors.As(err, &h) && !errors.Is(err, context.Canceled)
 }

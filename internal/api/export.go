@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"underswell/internal/auth"
+	"underswell/internal/did"
 	"underswell/internal/storage"
 )
 
@@ -43,6 +44,7 @@ type Exports interface {
 // export serves POST /api/decisions/{id}/export.
 func (h *handler) export(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
 	id := r.PathValue("id")
+	tell(w, did.Refused, did.DecisionThing, id)
 	if !uuid.MatchString(id) {
 		refuse(w, http.StatusNotFound, "unknown decision")
 		return
@@ -71,6 +73,7 @@ func (h *handler) export(w http.ResponseWriter, r *http.Request, _ auth.Principa
 		h.log.Error("export interrupted", "decision", id, "error", err)
 		panic(http.ErrAbortHandler) // No final chunk
 	case started:
+		tell(w, did.Done, did.DecisionThing, id)
 	case errors.Is(err, storage.ErrNoDecision):
 		refuse(w, http.StatusNotFound, "unknown decision")
 	case errors.Is(err, ErrNotApproved):
@@ -84,8 +87,10 @@ func (h *handler) export(w http.ResponseWriter, r *http.Request, _ auth.Principa
 	case errors.Is(err, ErrExportHeaderMismatch):
 		refuse(w, http.StatusConflict, ErrExportHeaderMismatch.Error())
 	case err != nil:
+		tell(w, did.Unknown, did.DecisionThing, id)
 		h.internal(w, "export", err)
 	default:
+		tell(w, did.Unknown, did.DecisionThing, id)
 		h.internal(w, "export", errors.New("the engine ended the export without a bundle"))
 	}
 }

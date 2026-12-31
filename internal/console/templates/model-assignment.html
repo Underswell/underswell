@@ -7,7 +7,7 @@
 {{end}}</table>
 {{else}}<p>No revision is stored: every attempt runs on the unit's model.</p>
 {{end}}<p>Keys:{{range .View.Keys}} {{.Product}}/{{.Role}}{{end}}</p>
-{{if .Owner}}<form method="post" action="/console/model-assignment/revisions" hx-post="/console/model-assignment/revisions" hx-target="#message" hx-swap="innerHTML">
+{{if .May}}<form method="post" action="/console/model-assignment/revisions" hx-post="/console/model-assignment/revisions" hx-target="#message" hx-swap="innerHTML">
 <input type="hidden" name="prev_id" value="{{.View.ID}}">
 {{range .Selects}}<p><label for="{{.Field}}">{{.Label}}</label>
 <select id="{{.Field}}" name="{{.Field}}">{{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></p>

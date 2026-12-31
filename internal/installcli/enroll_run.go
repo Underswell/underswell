@@ -40,7 +40,7 @@ func enroll(ctx context.Context, std IO, env Env) error {
 	}
 	if n > 0 {
 		fmt.Fprintln(std.Stdout, "enroll: the first account already exists; nothing was changed. Sign in with it "+signInAt(env)+
-			" (this build creates only the first account)")
+			" (this command creates only the first account)")
 		return nil
 	}
 	return handOver(ctx, std, env)

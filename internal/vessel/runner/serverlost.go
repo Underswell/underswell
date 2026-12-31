@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"runtime"
 )
 
@@ -27,11 +28,23 @@ func (r *Runner) serverLostWithBoundary(ctx context.Context, conn string, darwin
 	if conn != r.Cfg.ConnID {
 		return fmt.Errorf("runner: --connection %s is not this runner's connection", conn)
 	}
-	st, ok, err := r.Store.Load()
+	st, ok, err := r.readSlot(ctx)
 	if err != nil || !ok {
 		return fmt.Errorf("runner: no readable slot to quarantine: %v", err)
 	}
-	if _, err := r.Client.Hello(ctx, r.helloMessage()); err == nil || !(errors.Is(err, ErrUnauthorized) || Retryable(err)) {
+	if err := r.ownSlot(st); err != nil {
+		return err
+	}
+	p, err := r.readPin(ctx, st)
+	if err != nil {
+		return err
+	}
+	_, err = r.ask(ctx, p, r.helloMessage())
+	if errors.Is(err, ErrPinMismatch) {
+		return err
+	}
+	var unreached *url.Error // no answer at all: a 5xx or a body that does not read is an answer
+	if err == nil || !(errors.Is(err, ErrUnauthorized) || errors.As(err, &unreached) && Retryable(err)) {
 		return errors.New("runner: the server answers this runner; --server-lost is refused")
 	}
 	var execDir string

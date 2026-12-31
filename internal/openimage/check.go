@@ -311,7 +311,7 @@ func (d Docker) record(ctx context.Context, project, image string, r Report) (st
 	}
 	var file bytes.Buffer
 	w := tar.NewWriter(&file)
-	for name, data := range map[string][]byte{checkFile: data, talkFile: []byte(talk + "Underswell's repeat:\n" + r.String())} {
+	for name, data := range map[string][]byte{checkFile: data, talkFile: []byte(marked(talk) + TalkEntry(UnderswellsRepeat, "\n"+r.String()))} {
 		w.WriteHeader(&tar.Header{Name: path.Base(name), Mode: 0o666, Size: int64(len(data))})
 		w.Write(data)
 	}

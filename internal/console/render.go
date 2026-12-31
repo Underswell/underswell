@@ -51,6 +51,7 @@ func (h *handler) message(w http.ResponseWriter, status int, text string) {
 // internal logs the failure and shows a fixed text: no detail reaches the page.
 func (h *handler) internal(w http.ResponseWriter, what string, err error) {
 	h.log.Error("console internal error", "what", what, "error", err.Error())
+	authweb.Lost(w)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusInternalServerError)
 	_, _ = w.Write([]byte("<p>Internal error.</p>\n"))

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"time"
+	"underswell/internal/authweb"
 	"unicode/utf8"
 )
 
@@ -26,6 +27,7 @@ func refuse(w http.ResponseWriter, status int, reason string) {
 // internal logs the error and answers with a fixed text: no detail reaches the caller.
 func (h *handler) internal(w http.ResponseWriter, what string, err error) {
 	h.log.Error("api internal error", "what", what, "error", err.Error())
+	authweb.Lost(w)
 	refuse(w, http.StatusInternalServerError, "internal error")
 }
 

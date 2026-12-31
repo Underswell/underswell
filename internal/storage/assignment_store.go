@@ -17,7 +17,7 @@ import (
 
 var (
 	// ErrAssignmentMoved: the revision does not replace the latest revision, or the account is not
-	// the owner's; nothing was stored.
+	// a live one; nothing was stored.
 	ErrAssignmentMoved = errors.New("the model assignment moved: the revision does not replace its latest revision")
 	// ErrAssignmentRefused: the revision breaks a check of the catalog or of the table; nothing was
 	// stored.

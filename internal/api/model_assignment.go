@@ -13,7 +13,7 @@ import (
 	"underswell/internal/storage"
 )
 
-// The model assignment. The POST stores a revision, for the first account's browser session only, checked
+// The model assignment. The POST stores a revision, for a signed-in person's browser session only, checked
 // before anything is read; the GET reads the current revision and writes nothing.
 
 // AssignmentPath is the model assignment's route.
@@ -51,10 +51,10 @@ type AssignmentRequest struct {
 	Entries []models.Entry
 }
 
-// authorize lets only the first account's browser session store a revision.
+// authorize lets only a signed-in person's browser session store a revision.
 func authorize(p auth.Principal) (int, string) {
-	if p.Via != auth.ViaSession || !p.First {
-		return http.StatusForbidden, "only the first account's browser session can store a model assignment"
+	if !p.Person() {
+		return http.StatusForbidden, "only a signed-in person's browser session can store a model assignment"
 	}
 	return 0, ""
 }
@@ -77,36 +77,37 @@ func parseRequest(raw map[string]json.RawMessage) (AssignmentRequest, error) {
 }
 
 // checkAssignment checks a revision against the current one before the write.
-func checkAssignment(req AssignmentRequest, cur storage.StoredAssignment, keys []models.Key, runtimes []string) (int, string) {
+func checkAssignment(req AssignmentRequest, cur storage.StoredAssignment, keys []models.Key, runtimes []string) (status int, reason string, already bool) {
 	if len(req.Reason) < 1 || len(req.Reason) > 512 {
-		return http.StatusUnprocessableEntity, "reason must be 1 to 512 bytes"
+		return http.StatusUnprocessableEntity, "reason must be 1 to 512 bytes", false
 	}
 	if err := models.ValidateAssignment(req.Entries, keys); err != nil {
-		return http.StatusUnprocessableEntity, err.Error()
+		return http.StatusUnprocessableEntity, err.Error(), false
 	}
 	for _, e := range req.Entries {
 		if !slices.Contains(runtimes, e.Runtime) {
-			return http.StatusUnprocessableEntity, "runtime " + e.Runtime + " is not a runtime of this release"
+			return http.StatusUnprocessableEntity, "runtime " + e.Runtime + " is not a runtime of this release", false
 		}
 	}
 	if req.PrevID != cur.ID {
-		return http.StatusConflict, "the model assignment moved: read it again"
+		return http.StatusConflict, "the model assignment moved: read it again", models.Digest(req.Entries) == cur.Digest
 	}
 	if models.Digest(req.Entries) == cur.Digest {
-		return http.StatusUnprocessableEntity, "the model assignment already has these entries"
+		return http.StatusUnprocessableEntity, assignmentThere, true
 	}
-	return 0, ""
+	return 0, "", false
 }
 
 // assignmentJSON is the current revision (null for none), the keys and the runtimes.
-func assignmentJSON(cur storage.StoredAssignment, keys []models.Key, runtimes []string) map[string]any {
+func assignmentJSON(cur storage.StoredAssignment, by string, keys []models.Key, runtimes []string) map[string]any {
 	var current any
 	if cur.ID != 0 {
 		entries := make([]map[string]string, 0, len(cur.Entries))
 		for _, e := range cur.Entries {
 			entries = append(entries, map[string]string{"runtime": e.Runtime, "product": e.Product, "role": e.Role, "model": e.Model, "effort": e.Effort})
 		}
-		current = map[string]any{"id": cur.ID, "digest": cur.Digest, "reason": cur.Reason, "stored_at": stamp(cur.StoredAt), "entries": entries}
+		current = map[string]any{"id": cur.ID, "digest": cur.Digest, "reason": cur.Reason, "stored_at": stamp(cur.StoredAt), "entries": entries,
+			"by": orNull(by), "via": "session"} // only a browser session stores a revision (migration 012)
 	}
 	list := make([]map[string]string, 0, len(keys))
 	for _, k := range keys {

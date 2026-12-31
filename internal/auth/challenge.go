@@ -22,6 +22,7 @@ const (
 // its wrong codes.
 type pending struct {
 	accountID, username string
+	version             int // the credential version when her password was checked
 	slot                authstate.SignInSlot
 	expires             time.Time
 	wrong               int

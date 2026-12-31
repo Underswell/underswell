@@ -72,6 +72,7 @@ pruebas se corren antes de incorporar, y una falla es una falla, aunque el coman
 
 - No envía nada a GitHub ni a ningún otro servidor. Sus cambios quedan en el proyecto, en su computadora.
 - No manda correos ni mensajes. Usted conversa con él en la consola web.
+- Con varias personas en una instalación, solo la primera cuenta le escribe.
 - Trabaja con su propia lista, una tarea a la vez. Los planes que usted hace en Underswell siguen en sus manos.
 - No promete código sin errores. Le muestra lo que quedó demostrado y lo que no.
 

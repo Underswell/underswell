@@ -11,6 +11,7 @@ import (
 
 	"underswell/internal/api"
 	"underswell/internal/auth"
+	"underswell/internal/did"
 	"underswell/internal/storage"
 )
 
@@ -88,6 +89,8 @@ func (h *handler) reviewPage(w http.ResponseWriter, r *http.Request, p auth.Prin
 type landData struct{ Path, Vals string }
 
 func (h *handler) decide(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	task := uuidOnly(r.PathValue("id"))
+	say(w, did.Refused, did.TaskThing, task)
 	f, ok := h.formWith(w, r, []string{"action"}, append([]string{"reason", "decision_id"}, bindingFields...)...)
 	if !ok {
 		return
@@ -106,7 +109,15 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request, p auth.Principa
 		return
 	}
 	id := r.PathValue("id")
-	_, err = h.runs.Decide(r.Context(), p.AccountID, id, api.DecisionRequest{Version: api.DecisionRequestVersion, Action: f["action"], Reason: f["reason"],
+	var precise []did.Act // the route's act says only that a decision was sent: this says which
+	switch f["action"] {
+	case "approve":
+		precise = []did.Act{did.Approved}
+	case "reject":
+		precise = []did.Act{did.Rejected}
+	}
+	say(w, did.Refused, did.TaskThing, task, precise...)
+	decision, err := h.runs.Decide(r.Context(), p.AccountID, id, api.DecisionRequest{Version: api.DecisionRequestVersion, Action: f["action"], Reason: f["reason"],
 		Binding: api.Binding{AttemptID: f["attempt_id"], FinalCommit: f["final_commit"], VerdictRevision: revision, EvidenceDigest: f["evidence_digest"],
 			SnapshotDigest: f["snapshot_digest"], TargetRepository: f["target_repository"], TargetRef: f["target_ref"],
 			ExpectedOld: f["expected_old"], ReviewDigest: f["review_digest"]}})
@@ -122,12 +133,17 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request, p auth.Principa
 	case errors.Is(err, api.ErrUnknown):
 		h.message(w, http.StatusNotFound, "Unknown task.")
 	case errors.As(err, &conflict):
+		if conflict.Original.Action == f["action"] { // it was so before; who did it first stays the author
+			say(w, did.Already, did.DecisionThing, conflict.Original.ID, precise...)
+		}
 		h.message(w, http.StatusConflict, fmt.Sprintf("The task already has a decision: %s (%s).", api.Outcome(conflict.Original.Action), conflict.Original.ID))
 	case errors.As(err, &refused):
 		h.message(w, http.StatusUnprocessableEntity, refused.Reason)
 	case err != nil:
+		say(w, did.Unknown, did.TaskThing, task, precise...)
 		h.internal(w, "decide", err)
 	default:
+		say(w, did.Done, did.DecisionThing, decision, precise...)
 		w.Header().Set("HX-Redirect", "/console/tasks/"+id+"/review")
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -144,11 +160,21 @@ func hasAll(f map[string]string, names []string) bool {
 
 // land lands the page's decision through the API's one land path, as the signed-in account (b2).
 func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal, f map[string]string) {
+	decision := uuidOnly(f["decision_id"])
+	say(w, did.Refused, did.DecisionThing, decision, did.Landed)
 	if len(f) != 2 || f["decision_id"] == "" {
 		h.message(w, http.StatusBadRequest, "The form is not the one this page sends.")
 		return
 	}
 	v, err := h.runs.Land(r.Context(), p.AccountID, f["decision_id"])
+	switch { // what is not listed here as a refusal before any attempt is said by internal: not known
+	case errors.Is(err, api.ErrLandingUnresolved):
+		say(w, did.Unknown, did.DecisionThing, decision, did.Landed)
+	case err == nil && v.Again && v.Outcome != "refused":
+		say(w, did.Already, did.DecisionThing, decision, did.Landed)
+	case err == nil && v.Outcome != "refused":
+		say(w, did.Done, did.DecisionThing, decision, did.Landed)
+	}
 	switch {
 	case errors.Is(err, api.ErrUnknown):
 		h.message(w, http.StatusNotFound, "Unknown decision.")

@@ -86,6 +86,7 @@ func render(m Images, socket string, project *Registration, wizard []string) (st
 	var kept []string
 	inWizard := false
 	inApp, inExtra, inLimits, inConsole, inPins, inOpen := false, false, false, false, false, false
+	inQuiet := false
 	for _, line := range strings.Split(composeText, newline) {
 		switch mark := strings.TrimSpace(line); mark {
 		case "# app-begin", "# app-end":
@@ -94,6 +95,8 @@ func render(m Images, socket string, project *Registration, wizard []string) (st
 			inExtra = mark == "# extra-begin"
 		case "# open-begin", "# open-end":
 			inOpen = mark == "# open-begin"
+		case "# quiet-begin", "# quiet-end":
+			inQuiet = mark == "# quiet-begin"
 		case "# console-begin", "# console-end":
 			inConsole = mark == "# console-begin"
 		case "# wizard-end":
@@ -111,7 +114,7 @@ func render(m Images, socket string, project *Registration, wizard []string) (st
 			inWizard = inWizard || strings.HasPrefix(mark, "# wizard-begin")
 			inLimits = inLimits || strings.HasPrefix(mark, "# limits-begin")
 			inPins = inPins || strings.HasPrefix(mark, "# pins-begin")
-			if !comment && (!inWizard || wizard != nil) && (!inApp || project != nil) && (!inExtra || m.Extra.Name != "") && (!inLimits || m.Limits != "") && (!inConsole || m.Console != "") && (!inPins || m.Pins != "") && (!inOpen || project != nil && project.Open != "") {
+			if !comment && (!inWizard || wizard != nil) && (!inApp || project != nil) && (!inExtra || m.Extra.Name != "") && (!inLimits || m.Limits != "") && (!inConsole || m.Console != "") && (!inPins || m.Pins != "") && (!inOpen || project != nil && project.Open != "") && (!inQuiet || m.Quiet) {
 				kept = append(kept, line)
 			}
 		}

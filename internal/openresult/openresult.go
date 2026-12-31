@@ -115,6 +115,13 @@ type Result struct {
 	All                          []Run    // test_all then checks; empty in "red"
 	Before, Flaky, Broken, Notes []string // failed before too; a failure of the first run that the second did not confirm (a name, or a command and its status); new failures; sentences for the user
 	Proof                        *Proof   `json:",omitempty"`
+	Whole                        *Whole   `json:",omitempty"`
+}
+
+// Whole is kept, with the change, where the command for one case ended with 1 to 123 and showed no case of the asked name,
+// while the whole suite passed: how many cases passed there.
+type Whole struct {
+	Cases int
 }
 
 // Parse splits "file::name" at the first "::", for a name in Rust, pytest or Ruby may hold more of them; ok

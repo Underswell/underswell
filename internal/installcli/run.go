@@ -27,6 +27,7 @@ func Run(ctx context.Context, args []string, std IO, env Env) int {
 	// The console bundle's record: its build and its placed copy.
 	console, place, cerr := LoadConsole(env.StateDir, env.DataDir)
 	env.Images.Port, env.Images.Limits = port, limits
+	env.Images.Quiet = quietRecorded(env.StateDir)
 	env.Images.Console, env.Images.ConsoleDir = console, place
 	pins, terr := LoadToolPins(env.StateDir, env.Policy)
 	if pins != "" {
@@ -69,6 +70,8 @@ func Run(ctx context.Context, args []string, std IO, env Env) int {
 		err = status(ctx, std, env)
 	case "enroll":
 		err = enroll(ctx, std, env)
+	case "password-link":
+		err = passwordLink(ctx, std, env, c.Value)
 	case "login":
 		err = login(ctx, std, env, c.Provider, c.Slot)
 	case "project add":

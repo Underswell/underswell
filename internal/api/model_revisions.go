@@ -83,7 +83,7 @@ func revisionsJSON(list []revisionRow, limit int) map[string]any {
 		if v.PrevID != 0 {
 			prev = v.PrevID
 		}
-		out = append(out, map[string]any{"id": v.ID, "prev_id": prev, "digest": v.Digest, "account_id": v.AccountID,
+		out = append(out, map[string]any{"id": v.ID, "prev_id": prev, "digest": v.Digest, "account_id": v.AccountID, "via": "session",
 			"reason": v.Reason, "stored_at": stamp(v.StoredAt), "entries": entries})
 	}
 	return map[string]any{"revisions": out, "next_before": next}

@@ -129,6 +129,9 @@ func openFollow(ctx context.Context, std IO, env Env, name string, start bool, w
 	if !start {
 		return openShow(ctx, std, env, name)
 	}
+	if err := openimage.TooLong(openimage.FromHost, words); words != "" && err != nil {
+		return err
+	}
 	if err := openimage.Free(ctx, do, job, job); err != nil {
 		return err
 	}
@@ -154,7 +157,7 @@ func openFollow(ctx context.Context, std IO, env Env, name string, start bool, w
 	var said []openimage.Message
 	if words != "" {
 		sent = true // the volume of the words is asked for
-		m, err := openimage.KeepSaid(ctx, do, job, words)
+		m, err := openimage.KeepSaid(ctx, do, job, openimage.FromHost, words)
 		if err != nil {
 			return err
 		}

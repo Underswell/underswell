@@ -8,12 +8,14 @@ import (
 
 	"underswell/internal/api"
 	"underswell/internal/auth"
+	"underswell/internal/did"
 	"underswell/internal/models"
 )
 
-// The model assignment on today's console. The page shows the current entries and digest; the first
-// account's session also gets a form, one select per key offering the runtimes' options, that posts
-// with the session's CSRF header to the console's route, which stores through the API's one store.
+// The model assignment on today's console. The page shows the current entries and digest; a
+// signed-in person's session also gets a form, one select per key offering the runtimes' options,
+// that posts with the session's CSRF header to the console's route, which stores through the API's
+// one store.
 
 // assignmentSelect is one key's select: its field, its label and its options.
 type assignmentSelect struct {
@@ -29,7 +31,7 @@ type assignmentOption struct {
 type assignmentData struct {
 	page
 	View    api.AssignmentView
-	Owner   bool
+	May     bool
 	Selects []assignmentSelect
 }
 
@@ -72,7 +74,7 @@ func (h *handler) assignmentPage(w http.ResponseWriter, r *http.Request, p auth.
 		h.internal(w, "read the model assignment", err)
 		return
 	}
-	data := assignmentData{page: newPage(p), View: v, Owner: api.AuthorizeAssignment(p) == nil}
+	data := assignmentData{page: newPage(p), View: v, May: api.AuthorizeAssignment(p) == nil}
 	for _, k := range v.Keys {
 		current := ""
 		for _, e := range v.Entries {
@@ -97,6 +99,7 @@ func (h *handler) assignmentPage(w http.ResponseWriter, r *http.Request, p auth.
 
 // storeAssignment refuses any other principal before any read, then stores through the API's one store.
 func (h *handler) storeAssignment(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	say(w, did.Refused, "", "")
 	var refusal *api.AssignmentRefusal
 	if err := api.AuthorizeAssignment(p); errors.As(err, &refusal) {
 		h.message(w, refusal.Status, refusal.Reason)
@@ -136,10 +139,14 @@ func (h *handler) storeAssignment(w http.ResponseWriter, r *http.Request, p auth
 	_, err = h.runs.StoreAssignment(r.Context(), p, req)
 	switch {
 	case errors.As(err, &refusal):
+		if refusal.Already {
+			say(w, did.Already, "", "")
+		}
 		h.message(w, refusal.Status, refusal.Reason)
 	case err != nil:
 		h.internal(w, "store the model assignment", err)
 	default:
+		say(w, did.Done, "", "")
 		w.Header().Set("HX-Redirect", AssignmentPath)
 		w.WriteHeader(http.StatusNoContent)
 	}
