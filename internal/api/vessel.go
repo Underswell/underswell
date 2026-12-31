@@ -53,6 +53,8 @@ func (v *vesselHandler) answer(w http.ResponseWriter, what string, err error, ok
 		refuse(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, vesselstate.ErrNotFound):
 		refuse(w, http.StatusNotFound, "not found")
+	case errors.Is(err, vesselstate.ErrAlready): // what a person reads stays; only the record tells the two apart
+		refuse(w, http.StatusConflict, vesselstate.ErrConflict.Error())
 	case errors.Is(err, vesselstate.ErrConflict):
 		refuse(w, http.StatusConflict, err.Error())
 	default:

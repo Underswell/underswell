@@ -15,8 +15,8 @@ var (
 
 // The errors of the exclusions write port, defined where they are first used.
 var (
-	// ErrExclusionsMoved: the revision does not replace the project's latest revision, or the account is not the
-	// owner's; nothing was stored.
+	// ErrExclusionsMoved: the revision does not replace the project's latest revision, or the account is not a
+	// live one; nothing was stored.
 	ErrExclusionsMoved = errors.New("the project exclusions moved: the revision does not replace the latest revision")
 	// ErrExclusionsRefused: a name or the project breaks a check; nothing was stored.
 	ErrExclusionsRefused = errors.New("project exclusions revision refused")

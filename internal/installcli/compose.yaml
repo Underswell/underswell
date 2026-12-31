@@ -54,6 +54,10 @@ services:
     stop_grace_period: 540s
     restart: unless-stopped
     depends_on: [net, db]
+    # only with the state file no-new-version
+    # quiet-begin
+    environment: {UNDERSWELL_NEW_VERSION: "off"}
+    # quiet-end
     volumes:
       - "@SOCKET@:/run/docker.sock"
       - "uw-secrets:@SECRETS@:ro"

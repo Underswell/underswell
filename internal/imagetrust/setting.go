@@ -1,5 +1,5 @@
-// Package imagetrust holds the image trust settings of the dynamic sandbox: per registry host, off by default, set
-// only by the first account (design addendum 3.4).
+// Package imagetrust holds the image trust settings of the dynamic sandbox: per registry host, off by default, set by a
+// live person in her browser session or by the first account on the host (design addendum 3.4).
 package imagetrust
 
 import (
@@ -20,10 +20,12 @@ type Setting struct {
 	ID, Host, Level, Reason string
 	Revision                int64
 	SetBy                   string // the account of the last change
+	SetVia                  string // its way: "session" or "host"
 	SetAt, CreatedAt        time.Time
+	Unchanged               bool // set by Service.Set: it was so before, nothing was written
 }
 
-// Actor is who changes a setting: the first account, through its browser session or on the host.
+// Actor is who changes a setting: a person through her browser session, or the first account on the host.
 type Actor struct{ AccountID, Via string }
 
 // Errors of the store.
@@ -32,7 +34,7 @@ var (
 	ErrMoved = errors.New("the setting moved: read it again")
 	// ErrHost: the host has a setting already; nothing changed.
 	ErrHost = errors.New("the host has a setting already")
-	// ErrRefused: the database refused the change (not the first account, a check, nothing changed).
+	// ErrRefused: the database refused the change (a removed or unknown account, a check, nothing changed).
 	ErrRefused = errors.New("the change was refused")
 )
 

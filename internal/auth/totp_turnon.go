@@ -2,7 +2,10 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"underswell/internal/authstate"
 )
 
 // TurnTOTPOn turns TOTP on for an account whose TOTP is off, when code is valid now. The code's
@@ -23,7 +26,10 @@ func (s *Service) TurnTOTPOn(ctx context.Context, username string, password []by
 	if !ok {
 		return ErrUnauthenticated
 	}
-	done, err := s.store.TurnTOTPOn(ctx, account.ID, step)
+	done, err := s.store.TurnTOTPOn(ctx, account.ID, account.CredentialVersion, step)
+	if errors.Is(err, authstate.ErrAccountChanged) {
+		return ErrUnauthenticated
+	}
 	if err != nil {
 		return err
 	}

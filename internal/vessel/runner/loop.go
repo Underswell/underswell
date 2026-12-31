@@ -3,7 +3,6 @@ package runner
 import (
 	"context"
 	"errors"
-	"fmt"
 	"runtime"
 	"time"
 
@@ -62,12 +61,14 @@ func (r *Runner) runWithStartupCheck(ctx context.Context, closeWork func(string)
 	if err := CheckMount(r.MountInfo, r.Cfg.Mount); err != nil {
 		return err
 	}
-	st, ok, err := r.Store.Load()
+	st, ok, err := r.readSlot(ctx)
 	if err != nil {
 		return err
 	}
-	if ok && st.ConnID != r.Cfg.ConnID {
-		return fmt.Errorf("runner: the slot names connection %s, not %s", st.ConnID, r.Cfg.ConnID)
+	if ok {
+		if err := r.ownSlot(st); err != nil {
+			return err
+		}
 	}
 	r.st = st
 	var closeErr error
@@ -82,7 +83,9 @@ func (r *Runner) runWithStartupCheck(ctx context.Context, closeWork func(string)
 		return err
 	}
 	if err == nil {
-		if err := checkStartup(check); err != nil {
+		// A startup check that met another server instance keeps the service up, below: a new
+		// process would send the token to it again.
+		if err = checkStartup(check); err != nil && !errors.Is(err, ErrPinMismatch) {
 			return err
 		}
 	}
@@ -93,7 +96,10 @@ func (r *Runner) runWithStartupCheck(ctx context.Context, closeWork func(string)
 			r.logf("the drain flag was cleared at start")
 		}
 		var hello wire.HelloReply
-		err = r.retry(ctx, true, func(ctx context.Context) (err error) { hello, err = r.hello(ctx); return err })
+		var p pin
+		if p, err = r.readPin(ctx, r.st); err == nil {
+			err = r.retry(ctx, true, func(ctx context.Context) (err error) { hello, err = r.hello(ctx, p); return err })
+		}
 		if err == nil {
 			err = r.reconcile(ctx, hello)
 		}

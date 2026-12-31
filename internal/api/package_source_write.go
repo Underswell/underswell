@@ -1,7 +1,9 @@
 package api
 
 import (
+	"errors"
 	"net/http"
+	"underswell/internal/did"
 
 	"underswell/internal/auth"
 	"underswell/internal/pkgsource"
@@ -65,5 +67,8 @@ func (h *sourcesHandler) remove(w http.ResponseWriter, r *http.Request, p auth.P
 		return
 	}
 	got, err := h.svc.Remove(r.Context(), r.PathValue("id"), revision, actorOf(p))
+	if errors.Is(err, pkgsource.ErrNoSource) {
+		tell(w, did.Already, "", "") // it is not there: nothing was refused
+	}
 	h.answer(w, "remove a package source", http.StatusOK, got, err)
 }

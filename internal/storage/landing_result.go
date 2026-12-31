@@ -36,7 +36,14 @@ type LandingResult struct {
 	Observed                 string
 	Reason                   string
 	RequestedBy              string
+	RequestedAs              string // who asked, as the engine knew it (migration 035); "" is "not recorded"
 }
+
+// Who a landing was asked as.
+const (
+	LandingByPerson = "person"
+	LandingByBosun  = "bosun"
+)
 
 // StoredLandingResult is a result as the settled side reads it back.
 type StoredLandingResult struct {
@@ -55,9 +62,9 @@ func NewLandingResultWriter(pool *pgxpool.Pool) *LandingResultWriter {
 // Write stores the result. A decision that already has one gives ErrLandingResultExists.
 func (w *LandingResultWriter) Write(ctx context.Context, r LandingResult) error {
 	_, err := w.pool.Exec(ctx,
-		`INSERT INTO landing_results (decision_id, final_commit, expected_old, outcome, already_there, observed, reason, requested_by)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid)`,
-		r.DecisionID, r.FinalCommit, r.ExpectedOld, r.Outcome, r.AlreadyThere, r.Observed, r.Reason, r.RequestedBy)
+		`INSERT INTO landing_results (decision_id, final_commit, expected_old, outcome, already_there, observed, reason, requested_by, requested_as)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, NULLIF($9, ''))`,
+		r.DecisionID, r.FinalCommit, r.ExpectedOld, r.Outcome, r.AlreadyThere, r.Observed, r.Reason, r.RequestedBy, r.RequestedAs)
 	if err == nil {
 		return nil
 	}
@@ -75,10 +82,10 @@ func (r *SettledReader) LandingResult(ctx context.Context, decisionID string) (S
 	var l StoredLandingResult
 	err := r.pool.QueryRow(ctx,
 		`SELECT decision_id::text, final_commit, expected_old, outcome, already_there, observed, reason, settled_at,
-		        coalesce(requested_by::text, '')
+		        coalesce(requested_by::text, ''), coalesce(requested_as, '')
 		 FROM settled_landings WHERE decision_id::text = $1`, decisionID).
 		Scan(&l.DecisionID, &l.FinalCommit, &l.ExpectedOld, &l.Outcome, &l.AlreadyThere, &l.Observed, &l.Reason, &l.SettledAt,
-			&l.RequestedBy)
+			&l.RequestedBy, &l.RequestedAs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return StoredLandingResult{}, ErrNoLandingResult
 	}

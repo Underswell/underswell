@@ -12,7 +12,7 @@ var version = "unreleased"
 // schema is the database version this release runs on: the last migration it embeds. It is pinned
 // to storage.EmbeddedVersion, so a release with a new migration cannot keep the old number; up
 // refuses a database at another version.
-const schema = 34
+const schema = 37
 
 // releaseFacts are release.txt's facts (scripts/release-install.sh), said for a hand install's bootstrap.
 var releaseFacts = []string{"OPEN", "OPEN_TASKS", "OPEN_NAMES", "SHALLOW"}

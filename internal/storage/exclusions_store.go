@@ -6,16 +6,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// The project exclusions (migration 022): the packages the owner account leaves out of a project's Python preparation.
+// The project exclusions (migration 022): the packages a live account leaves out of a project's Python preparation.
 // Each revision is one append-only row, written through one port as uw_ledger.
 
 // ExclusionRevision is one revision to store: the project, the revision it replaces (0 for the first), the package
-// names as written, the owner account and its reason.
+// names as written, the account that stores it and its reason.
 type ExclusionRevision struct {
 	Project           string
 	PrevID            int64
 	Packages          []string
 	AccountID, Reason string
+	Via               string // "session" or "host" (migration 035); "" is "not recorded"
 }
 
 // ExclusionWriter is the one port that writes revisions (uw_ledger): one INSERT, so one implicit transaction with the
@@ -35,7 +36,7 @@ func (w *ExclusionWriter) Store(ctx context.Context, r ExclusionRevision) error 
 	if r.PrevID != 0 {
 		prev = &r.PrevID
 	}
-	_, err = w.pool.Exec(ctx, "INSERT INTO project_exclusions (project, prev_id, packages, account_id, reason) VALUES ($1, $2, $3, $4, $5)",
-		r.Project, prev, names, r.AccountID, r.Reason)
+	_, err = w.pool.Exec(ctx, "INSERT INTO project_exclusions (project, prev_id, packages, account_id, reason, via) VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''))",
+		r.Project, prev, names, r.AccountID, r.Reason, r.Via)
 	return exclusionError(err)
 }

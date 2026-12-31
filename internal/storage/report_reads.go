@@ -99,7 +99,7 @@ func (r *SettledReader) ReportDecisions(ctx context.Context, project string, fro
 // ReportLandings lists the terminal Land results settled in [from, to), one per decision.
 func (r *SettledReader) ReportLandings(ctx context.Context, project string, from, to time.Time) ([]StoredLandingResult, error) {
 	rows, err := r.pool.Query(ctx, `SELECT decision_id::text, final_commit, expected_old, outcome, already_there, observed, reason,
-		settled_at, coalesce(requested_by::text, '') FROM settled_landings
+		settled_at, coalesce(requested_by::text, ''), coalesce(requested_as, '') FROM settled_landings
 		WHERE decision_id IN (SELECT id FROM settled_decisions WHERE task_id IN `+projectTasks+`)
 		AND settled_at >= $2 AND settled_at < $3 ORDER BY settled_at, decision_id`, project, from, to)
 	if err != nil {
@@ -110,7 +110,7 @@ func (r *SettledReader) ReportLandings(ctx context.Context, project string, from
 	for rows.Next() {
 		var l StoredLandingResult
 		if err := rows.Scan(&l.DecisionID, &l.FinalCommit, &l.ExpectedOld, &l.Outcome, &l.AlreadyThere, &l.Observed, &l.Reason,
-			&l.SettledAt, &l.RequestedBy); err != nil {
+			&l.SettledAt, &l.RequestedBy, &l.RequestedAs); err != nil {
 			return nil, fmt.Errorf("read the report's Land results: %w", err)
 		}
 		out = append(out, l)

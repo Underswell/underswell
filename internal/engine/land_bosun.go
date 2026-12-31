@@ -40,5 +40,5 @@ type BosunPorts struct {
 // and a held landing a *HeldError: neither settles a result. The ports are needed only where they
 // would be asked: with the target at the base.
 func (e *Engine) LandForBosun(ctx context.Context, decisionID, accountID string, ports BosunPorts) (storage.LandingResult, error) {
-	return e.land(ctx, decisionID, accountID, &ports)
+	return e.land(ctx, decisionID, accountID, &ports, nil)
 }

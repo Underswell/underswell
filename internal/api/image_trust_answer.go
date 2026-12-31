@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"underswell/internal/did"
 
 	"underswell/internal/imagetrust"
 )
@@ -11,6 +12,11 @@ import (
 func (h *trustHandler) answer(w http.ResponseWriter, what string, got imagetrust.Setting, err error) {
 	switch {
 	case err == nil:
+		outcome := did.Done
+		if got.Unchanged {
+			outcome = did.Already
+		}
+		tellThing(w, outcome, did.Thing{Kind: did.ImageThing, Name: got.Host})
 		writeJSON(w, http.StatusOK, trustView(got))
 	case errors.Is(err, imagetrust.ErrMoved):
 		refuse(w, http.StatusConflict, imagetrust.ErrMoved.Error())

@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"io"
 	"time"
+	"underswell/internal/did"
 
 	"underswell/internal/imagetrust"
-	"underswell/internal/storage"
 )
 
 // trustStore is what the images commands need of the uw_auth store (storage.AuthStore).
 type trustStore interface {
 	imagetrust.Store
-	AccountByUsername(ctx context.Context, username string) (storage.Account, error)
+	OwnerAccount(ctx context.Context, username string) (string, error)
 }
 
 // imagesCmd parses, opens the store and runs an images command on imagetrust.Service, the API's one apply.
@@ -22,12 +22,21 @@ func imagesCmd(ctx context.Context, args []string, std IO, open Opener, fail fun
 	if err != nil {
 		return fail(2, "%s: %v%s%s", args[0], err, nl, usage)
 	}
+	if imagetrust.CheckHost(f.host) == nil {
+		std.line.about(did.Thing{Kind: did.ImageThing, Name: f.host})
+	} else {
+		std.line.say(did.Refused)
+	}
+	if args[0] == "images-trust" && (imagetrust.CheckLevel(f.level) != nil || imagetrust.CheckReason(f.reason) != nil) {
+		std.line.say(did.Refused)
+	}
 	store, closeStore, err := open(ctx, f.o)
 	if err != nil {
 		return fail(1, "%v", err)
 	}
 	defer closeStore()
 	if err := runImages(ctx, args[0], f, std, store); err != nil {
+		std.line.failed(err)
 		return fail(1, "%s: %v", args[0], err)
 	}
 	return 0
@@ -44,11 +53,11 @@ func runImages(ctx context.Context, cmd string, f imageFlags, std IO, store trus
 		}
 		return err
 	}
-	a, err := store.AccountByUsername(ctx, f.o.Username)
+	owner, err := store.OwnerAccount(ctx, f.o.Username)
 	if err != nil {
 		return err
 	}
-	by := imagetrust.Actor{AccountID: a.ID, Via: "host"}
+	by := imagetrust.Actor{AccountID: owner, Via: "host"}
 	var got imagetrust.Setting
 	if cmd == "images-untrust" {
 		if got, err = svc.Remove(ctx, f.host, by); err == nil {
@@ -57,6 +66,9 @@ func runImages(ctx context.Context, cmd string, f imageFlags, std IO, store trus
 		return err
 	}
 	if got, err = svc.Set(ctx, f.host, f.level, f.reason, by); err == nil {
+		if got.Unchanged {
+			std.line.say(did.Already)
+		}
 		printTrust(std.Stdout, got)
 	}
 	return err

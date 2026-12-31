@@ -6,6 +6,7 @@ import (
 
 	"underswell/internal/auth"
 	"underswell/internal/authstate"
+	"underswell/internal/onekey"
 )
 
 // FirstUser is the first console account's name wherever Underswell creates it: up's page, the wizard's page and enroll.
@@ -24,7 +25,7 @@ func (s *server) account(w http.ResponseWriter, r *http.Request, _ auth.Principa
 		return
 	}
 	code, username, password := body["code"], body["username"], []byte(body["password"])
-	if !ParseCode(code) {
+	if !onekey.ParseCode(code) {
 		refuse(w, http.StatusForbidden, "code_refused", "the setup code is not accepted")
 		return
 	}
@@ -50,7 +51,7 @@ func (s *server) account(w http.ResponseWriter, r *http.Request, _ auth.Principa
 		refuse(w, http.StatusUnprocessableEntity, "password_refused", "the password is not accepted")
 		return
 	}
-	_, err = s.accounts.CreateFirstAccountWithoutTOTP(r.Context(), username, password)
+	_, err = s.accounts.CreateFirstAccountOnPage(r.Context(), username, password)
 	if errors.Is(err, authstate.ErrFirstAccountExists) {
 		refuse(w, http.StatusGone, "account_exists", "the first account already exists")
 		return

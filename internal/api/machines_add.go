@@ -3,11 +3,13 @@ package api
 import (
 	"net/http"
 	"strings"
+	"underswell/internal/did"
 
 	"underswell/internal/auth"
 )
 
 func (h *machineHandler) lookMachine(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	tell(w, did.Refused, "", "") // until the part that does the work says otherwise
 	var body struct {
 		Address string `json:"address"`
 		Key     string `json:"key"`
@@ -24,6 +26,7 @@ func (h *machineHandler) lookMachine(w http.ResponseWriter, r *http.Request, _ a
 		h.machineFailed(w, "look at a machine", err)
 		return
 	}
+	tellThing(w, did.Done, machineThing("", body.Address))
 	kind := ""
 	if f := strings.Fields(found.HostKey); len(f) > 1 {
 		kind = f[1]
@@ -32,6 +35,7 @@ func (h *machineHandler) lookMachine(w http.ResponseWriter, r *http.Request, _ a
 }
 
 func (h *machineHandler) addMachine(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	tell(w, did.Refused, "", "") // until the part that does the work says otherwise
 	var body struct {
 		Name        string `json:"name"`
 		Address     string `json:"address"`
@@ -50,5 +54,6 @@ func (h *machineHandler) addMachine(w http.ResponseWriter, r *http.Request, _ au
 		h.machineFailed(w, "add a machine", err)
 		return
 	}
+	tellThing(w, did.Done, machineThing(m.ID, m.Name))
 	h.row(w, r, m)
 }

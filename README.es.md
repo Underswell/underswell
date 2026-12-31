@@ -116,6 +116,7 @@ La consola web y Bosun son gratis y cerrados; cada uno tiene su propia licencia 
 - [Primeros pasos con Bosun](docs/es/first-steps-bosun.md)
 - [Primeros pasos con la consola: dos ejemplos en Python](docs/es/first-steps-python.md)
 - [Escribir una tarea](docs/es/writing-a-task.md)
+- [Más personas: usuarios, correo y quién hizo qué](docs/es/people.md)
 - [Ejecutar el proyecto en otra máquina](docs/es/prepare-a-machine.md)
 - [Informar un problema](CONTRIBUTING.es.md)
 

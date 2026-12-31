@@ -4,6 +4,7 @@
 package authweb
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,11 +16,15 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"underswell/internal/auth"
 	"underswell/internal/authstate"
+	"underswell/internal/did"
 )
 
 const (
@@ -40,7 +45,7 @@ const (
 type Decision int
 
 const (
-	// Public needs no credential: only sign-in.
+	// Public needs no credential: only sign-in, the page of a link, whose key is the credential, and "I forgot".
 	Public Decision = iota + 1
 	// BrowserSession needs the session cookie and, on POST, the CSRF header. A bearer is refused.
 	BrowserSession
@@ -103,6 +108,12 @@ type Config struct {
 	// SignInPage is the path a console request whose authentication is refused is sent to.
 	// Required when a console route is added.
 	SignInPage string
+	// Acts stores who did what for the routes that have an act.
+	Acts Acts
+	// Mail is how mail is sent and set up; without it the routes of the mail answer that there is none.
+	Mail Mail
+	// Project is the name of the installation's project, or empty when it has none: an invitation's page says it.
+	Project string
 }
 
 type handler struct {
@@ -111,6 +122,9 @@ type handler struct {
 	origins    []string
 	log        *slog.Logger
 	signInPage string
+	acts       Acts
+	mail       Mail
+	project    string
 }
 
 // Route is one entry of the route table.
@@ -129,6 +143,13 @@ type Route struct {
 	// BodyLimit is the most bytes the guard lets the route's handler read from a POST body. Zero is
 	// DefaultBodyLimit; only TaskCreateBodyLimit is larger.
 	BodyLimit int64
+	// Act is the act of the closed list that a POST of a signed-in person is: the guard writes its line and the
+	// result the handler says with Ended.
+	Act did.Act
+	// ByWork marks a POST whose line, if any, the part that does the work writes with its own change.
+	ByWork bool
+	// NotAct marks a POST that changes nothing anybody did: no line.
+	NotAct bool
 }
 
 // Limit is the route's body limit: its BodyLimit, or DefaultBodyLimit when it names none.
@@ -141,15 +162,15 @@ func (r Route) Limit() int64 {
 
 // routeTable is every route the auth component serves. h may be nil when only the table is read.
 func routeTable(h *handler) []Route {
-	return []Route{
-		{Method: http.MethodPost, Path: "/auth/sign-in", Auth: Public, Handle: h.signIn},
-		{Method: http.MethodPost, Path: "/auth/sign-in/code", Auth: Public, Handle: h.signInCode},
-		{Method: http.MethodPost, Path: "/auth/sign-out", Auth: BrowserSession, Handle: h.signOut},
-		{Method: http.MethodPost, Path: "/auth/activity", Auth: BrowserSession, Handle: h.activity},
+	return slices.Concat([]Route{
+		{Method: http.MethodPost, Path: "/auth/sign-in", Auth: Public, ByWork: true, Handle: h.signIn},
+		{Method: http.MethodPost, Path: "/auth/sign-in/code", Auth: Public, ByWork: true, Handle: h.signInCode},
+		{Method: http.MethodPost, Path: "/auth/sign-out", Auth: BrowserSession, Act: did.SignedOut, Handle: h.signOut},
+		{Method: http.MethodPost, Path: "/auth/activity", Auth: BrowserSession, NotAct: true, Handle: h.activity},
 		{Method: http.MethodGet, Path: "/auth/session", Auth: SessionOrBearer, Handle: h.session},
-		{Method: http.MethodPost, Path: "/auth/tokens", Auth: BrowserSession, Handle: h.mint},
-		{Method: http.MethodPost, Path: "/auth/tokens/{id}/revoke", Auth: BrowserSession, Handle: h.revoke},
-	}
+		{Method: http.MethodPost, Path: "/auth/tokens", Auth: BrowserSession, Act: did.TokenMade, Handle: h.mint},
+		{Method: http.MethodPost, Path: "/auth/tokens/{id}/revoke", Auth: BrowserSession, Act: did.TokenRevoked, Handle: h.revoke},
+	}, peopleRoutes(h), invitationRoutes(h), linkRoutes(h), forgotRoutes(h), profileRoutes(h), mailRoutes(h))
 }
 
 // NewHandler builds the auth routes. A missing port or an empty allowlist is refused.
@@ -159,6 +180,8 @@ func NewHandler(c Config) (http.Handler, error) {
 		return nil, errors.New("authweb: nil auth service")
 	case c.Log == nil:
 		return nil, errors.New("authweb: nil log")
+	case c.Acts == nil:
+		return nil, errors.New("authweb: nil acts store")
 	case len(c.AllowedHosts) == 0:
 		return nil, errors.New("authweb: no allowed host")
 	case len(c.AllowedOrigins) == 0:
@@ -167,7 +190,7 @@ func NewHandler(c Config) (http.Handler, error) {
 	if c.SignInPage == "" && slices.ContainsFunc(c.Routes, func(r Route) bool { return r.Console }) {
 		return nil, errors.New("authweb: a console route needs a sign-in page")
 	}
-	h := &handler{svc: c.Service, hosts: slices.Clone(c.AllowedHosts), origins: slices.Clone(c.AllowedOrigins), log: c.Log, signInPage: c.SignInPage}
+	h := &handler{svc: c.Service, hosts: slices.Clone(c.AllowedHosts), origins: slices.Clone(c.AllowedOrigins), log: c.Log, signInPage: c.SignInPage, acts: c.Acts, mail: c.Mail, project: c.Project}
 	return newMux(h, append(routeTable(h), c.Routes...))
 }
 
@@ -199,6 +222,8 @@ func newMux(h *handler, routes []Route) (http.Handler, error) {
 			return nil, fmt.Errorf("authweb: route %s has no handler", pattern)
 		case seen[pattern]:
 			return nil, fmt.Errorf("authweb: route %s is registered twice", pattern)
+		case r.Method == http.MethodPost && r.Act == "" && !r.ByWork && !r.NotAct:
+			return nil, fmt.Errorf("authweb: route %s says neither its act nor why it has none", pattern)
 		}
 		seen[pattern] = true
 		if r.Mount {
@@ -348,8 +373,13 @@ func (h *handler) guard(route Route) http.Handler {
 			h.toSignIn(w, r)
 			return
 		}
-		if err != nil {
+		if errors.Is(err, auth.ErrUnauthenticated) {
 			h.fail(w, err)
+			return
+		}
+		if err != nil { // the lookup failed: its error may hold a row
+			h.log.Error("auth internal error", "class", authstate.ErrClass(err))
+			refuse(w, http.StatusInternalServerError, "internal error")
 			return
 		}
 		if sw, ok := w.(*statusWriter); ok {
@@ -361,6 +391,10 @@ func (h *handler) guard(route Route) http.Handler {
 		}
 		if post && p.Via == auth.ViaSession && !auth.CSRFMatches(p, r.Header.Get(CSRFHeader)) {
 			refuse(w, http.StatusForbidden, "CSRF token missing or wrong")
+			return
+		}
+		if post && route.Act != "" {
+			h.acted(w, r, p, route)
 			return
 		}
 		route.Handle(w, r, p)
@@ -397,8 +431,13 @@ func refuse(w http.ResponseWriter, status int, reason string) {
 	writeJSON(w, status, map[string]string{"error": reason})
 }
 
-// fail maps a service error to a response. The texts are fixed: no input is echoed.
+// fail maps a service error to a response. The texts are fixed: no input is echoed. An error that the service returns
+// before it writes is a refusal; any other leaves the outcome unknown.
 func (h *handler) fail(w http.ResponseWriter, err error) {
+	if slices.ContainsFunc([]error{auth.ErrUnauthenticated, auth.ErrNeedsSession, auth.ErrUnknownToken, authstate.ErrBearerTTL},
+		func(known error) bool { return errors.Is(err, known) }) {
+		Ended(w, did.Result{Outcome: did.Refused})
+	}
 	switch {
 	case errors.Is(err, auth.ErrUnauthenticated):
 		refuse(w, http.StatusUnauthorized, "not authenticated")
@@ -433,6 +472,53 @@ func decode(r *http.Request, v any) error {
 		return errors.New("trailing data")
 	}
 	return nil
+}
+
+// decodeObject is the one reader of the body of a people's route: one whole JSON object, not null, no unknown field,
+// nothing after it, within the route's limit.
+func decodeObject(r *http.Request, v any) error {
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		return err
+	}
+	// the decoder would put another character in the place of these, and store what nobody sent
+	if !utf8.Valid(raw) || unpairedSurrogate(raw) {
+		return errors.New("not UTF-8 text")
+	}
+	if t := bytes.TrimSpace(raw); len(t) == 0 || t[0] != '{' {
+		return errors.New("not a JSON object")
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	return decode(r, v)
+}
+
+// unpairedSurrogate says that a JSON text escapes half of a pair of UTF-16 surrogates without the other half. Only a
+// string can hold a backslash in JSON that the decoder accepts.
+func unpairedSurrogate(raw []byte) bool {
+	escaped := func(at int) rune { // the code unit of the escape that starts at this byte, or -1
+		if at+6 > len(raw) || raw[at] != '\\' || raw[at+1] != 'u' {
+			return -1
+		}
+		n, err := strconv.ParseUint(string(raw[at+2:at+6]), 16, 16)
+		if err != nil {
+			return -1
+		}
+		return rune(n)
+	}
+	for i := 0; i < len(raw); i++ {
+		if raw[i] != '\\' {
+			continue
+		}
+		switch r := escaped(i); {
+		case !utf16.IsSurrogate(r):
+			i++ // the escaped byte: a second backslash begins nothing
+		case utf16.DecodeRune(r, escaped(i+6)) == utf8.RuneError:
+			return true
+		default:
+			i += 11
+		}
+	}
+	return false
 }
 
 // SessionCookie is the session cookie: HttpOnly, SameSite=Strict, Secure under TLS, and Max-Age 7 days,
@@ -514,6 +600,7 @@ func (h *handler) signOut(w http.ResponseWriter, r *http.Request, _ auth.Princip
 		h.fail(w, err)
 		return
 	}
+	Ended(w, did.Result{Outcome: did.Done})
 	http.SetCookie(w, ClearedSessionCookie(r))
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -546,12 +633,12 @@ func (h *handler) mint(w http.ResponseWriter, r *http.Request, p auth.Principal)
 		TTLSeconds int64 `json:"ttl_seconds"`
 	}
 	if err := decode(r, &body); err != nil || body.TTLSeconds > math.MaxInt64/int64(time.Second) || body.TTLSeconds < math.MinInt64/int64(time.Second) {
-		refuse(w, http.StatusBadRequest, fmt.Sprintf("body must be {ttl_seconds} with 1 to %d seconds", authstate.MaxBearerTTLSeconds()))
+		Refuse(w, http.StatusBadRequest, fmt.Sprintf("body must be {ttl_seconds} with 1 to %d seconds", authstate.MaxBearerTTLSeconds()))
 		return
 	}
 	ttl := time.Duration(body.TTLSeconds) * time.Second
 	if err := authstate.ValidateBearerTTL(ttl); err != nil {
-		refuse(w, http.StatusBadRequest, fmt.Sprintf("body must be {ttl_seconds} with 1 to %d seconds", authstate.MaxBearerTTLSeconds()))
+		Refuse(w, http.StatusBadRequest, fmt.Sprintf("body must be {ttl_seconds} with 1 to %d seconds", authstate.MaxBearerTTLSeconds()))
 		return
 	}
 	issued, err := h.svc.Mint(r.Context(), p, ttl)
@@ -559,6 +646,7 @@ func (h *handler) mint(w http.ResponseWriter, r *http.Request, p auth.Principal)
 		h.fail(w, err)
 		return
 	}
+	Ended(w, did.Result{Outcome: did.Done, Thing: did.Thing{Kind: did.TokenThing, ID: issued.ID}})
 	writeJSON(w, http.StatusCreated, map[string]any{"id": issued.ID, "token": issued.Token, "kind": issued.Kind, "expires": issued.Expires})
 }
 
@@ -567,12 +655,13 @@ var tokenID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 func (h *handler) revoke(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 	id := r.PathValue("id")
 	if !tokenID.MatchString(id) {
-		refuse(w, http.StatusNotFound, "unknown token")
+		Refuse(w, http.StatusNotFound, "unknown token")
 		return
 	}
 	if err := h.svc.Revoke(r.Context(), p, id); err != nil {
 		h.fail(w, err)
 		return
 	}
+	Ended(w, did.Result{Outcome: did.Done, Thing: did.Thing{Kind: did.TokenThing, ID: id}})
 	w.WriteHeader(http.StatusNoContent)
 }

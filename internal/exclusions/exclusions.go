@@ -15,11 +15,14 @@ import (
 
 var projectName = regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,39}$")
 
+// ValidProject reports whether name is a project's name.
+func ValidProject(name string) bool { return projectName.MatchString(name) }
+
 // The refusals the Service gives before anything is stored.
 var (
 	ErrProject     = errors.New("the project name is not a project name")
 	ErrActor       = errors.New("the change names no account, or a way other than session or host")
-	ErrNotOwner    = errors.New("the account is not the owner account")
+	ErrNotOwner    = storage.ErrNotOwner
 	ErrReason      = errors.New("the reason is longer than 512 bytes")
 	ErrNoName      = errors.New("no package was named")
 	ErrNotExcluded = errors.New("the package is not excluded")
@@ -27,7 +30,7 @@ var (
 )
 
 // Actor is the account that makes a change and the way it came: a browser session or the host command. Owner says that the
-// caller checked that the account is the first account before it called; a change without it is refused before anything is read.
+// caller checked before it called that the account may make the change (a signed-in person, or the first account for the host command); a change without it is refused before anything is read.
 type Actor struct {
 	AccountID, Via string
 	Owner          bool
@@ -52,6 +55,8 @@ type Setting struct {
 	Reason   string
 	StoredAt time.Time
 	Changed  bool
+	// By is the revision's account and Via its way, "session" or "host"; "" is none stored or not recorded.
+	By, Via string
 }
 
 func setting(project string, cur storage.StoredExclusions, changed bool) Setting {
@@ -59,5 +64,5 @@ func setting(project string, cur storage.StoredExclusions, changed bool) Setting
 	if names == nil {
 		names = []string{}
 	}
-	return Setting{Project: project, ID: cur.ID, Packages: names, Reason: cur.Reason, StoredAt: cur.StoredAt, Changed: changed}
+	return Setting{Project: project, ID: cur.ID, Packages: names, Reason: cur.Reason, StoredAt: cur.StoredAt, Changed: changed, By: cur.AccountID, Via: cur.Via}
 }

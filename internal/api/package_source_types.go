@@ -39,9 +39,9 @@ func sourceView(s pkgsource.Stored) map[string]any {
 	v := map[string]any{"id": s.ID, "name": s.Name, "kind": s.Kind, "url": s.URL, "mode": s.Mode, "patterns": texts(s.Patterns),
 		"projects": texts(s.Projects), "ca": s.CA, "private_address": s.PrivateAddress, "ip_literal": s.IPLiteral,
 		"enabled": s.Enabled, "credential": s.Credential, "credential_set": s.Credential != "none" && s.Credential != "",
-		"revision": s.Revision, "created_at": s.CreatedAt}
+		"revision": s.Revision, "created_at": s.CreatedAt, "changed_by": s.ChangedBy, "changed_via": s.ChangedVia}
 	if !s.CredentialSetAt.IsZero() {
-		v["set_at"], v["set_by"] = s.CredentialSetAt, s.CredentialSetBy
+		v["set_at"], v["set_by"], v["set_via"] = s.CredentialSetAt, s.CredentialSetBy, orNull(s.CredentialSetVia)
 	}
 	return v
 }

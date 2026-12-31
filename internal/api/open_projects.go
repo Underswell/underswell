@@ -12,6 +12,7 @@ import (
 
 	"underswell/internal/auth"
 	"underswell/internal/authweb"
+	"underswell/internal/did"
 	"underswell/internal/openimage"
 	"underswell/internal/openweb"
 )
@@ -20,7 +21,7 @@ import (
 type OpenProjects interface {
 	List(ctx context.Context) ([]openweb.Project, error)
 	Get(ctx context.Context, name string) (openweb.Conversation, error)
-	Say(ctx context.Context, name, words string) error
+	Say(ctx context.Context, name, by, words string) error
 	Stop(ctx context.Context, name string) error
 }
 
@@ -33,9 +34,17 @@ func openRoutes(h *openHandler) []authweb.Route {
 	return []authweb.Route{
 		{Method: http.MethodGet, Path: "/api/open-projects", Auth: authweb.SessionOrAnyBearer, Handle: h.projects},
 		{Method: http.MethodGet, Path: "/api/open-projects/{name}", Auth: authweb.SessionOrAnyBearer, Handle: h.conversation},
-		{Method: http.MethodPost, Path: "/api/open-projects/{name}/say", Auth: authweb.BrowserSession, Handle: h.say},
-		{Method: http.MethodPost, Path: "/api/open-projects/{name}/stop", Auth: authweb.BrowserSession, Handle: h.stop},
+		{Method: http.MethodPost, Path: "/api/open-projects/{name}/say", Auth: authweb.BrowserSession, Act: did.SaidToProject, Handle: h.say},
+		{Method: http.MethodPost, Path: "/api/open-projects/{name}/stop", Auth: authweb.BrowserSession, Act: did.ProjectStopped, Handle: h.stop},
 	}
+}
+
+// unnamedProject is what a line holds of a project whose name nothing has found yet: a path is anybody's words.
+var unnamedProject = did.Thing{Kind: did.ProjectThing}
+
+// projectThing is the project of the path, as a line names it: only once its name was found to be a project's.
+func projectThing(r *http.Request) did.Thing {
+	return did.Thing{Kind: did.ProjectThing, Name: r.PathValue("name")}
 }
 
 // failed answers what OpenProjects refused or could not do.
@@ -44,6 +53,9 @@ func (h *openHandler) failed(w http.ResponseWriter, what string, err error) {
 	switch {
 	case errors.As(err, &no):
 		h.log.Info("open projects: refused", "what", what, "error", err.Error())
+		if no.Unknown {
+			authweb.Lost(w)
+		}
 		refuse(w, http.StatusConflict, no.Sentence)
 	case errors.Is(err, openweb.ErrNoProject):
 		refuse(w, http.StatusNotFound, openweb.ErrNoProject.Error())
@@ -77,7 +89,8 @@ func (h *openHandler) conversation(w http.ResponseWriter, r *http.Request, _ aut
 	writeJSON(w, http.StatusOK, c)
 }
 
-func (h *openHandler) say(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+func (h *openHandler) say(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	tellThing(w, did.Refused, unnamedProject) // until the part that does the work says otherwise
 	var body struct {
 		Words string `json:"words"`
 	}
@@ -94,14 +107,20 @@ func (h *openHandler) say(w http.ResponseWriter, r *http.Request, _ auth.Princip
 		refuse(w, http.StatusNotFound, openweb.ErrNoProject.Error())
 		return
 	}
-	if err := h.open.Say(r.Context(), r.PathValue("name"), body.Words); err != nil {
+	if err := h.open.Say(r.Context(), r.PathValue("name"), p.Username, body.Words); err != nil {
+		var no *openimage.Refused
+		if errors.As(err, &no) { // the project was found, then refused
+			tellThing(w, did.Refused, projectThing(r))
+		}
 		h.failed(w, "say to an open project", err)
 		return
 	}
+	tellThing(w, did.Accepted, projectThing(r))
 	writeJSON(w, http.StatusAccepted, map[string]string{})
 }
 
 func (h *openHandler) stop(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	tellThing(w, did.Refused, unnamedProject) // until the part that does the work says otherwise
 	if b, err := io.ReadAll(r.Body); err != nil || len(b) > 0 {
 		refuse(w, http.StatusBadRequest, "a stop takes no body")
 		return
@@ -111,8 +130,13 @@ func (h *openHandler) stop(w http.ResponseWriter, r *http.Request, _ auth.Princi
 		return
 	}
 	if err := h.open.Stop(r.Context(), r.PathValue("name")); err != nil {
+		var no *openimage.Refused
+		if errors.As(err, &no) { // the project was found, then refused
+			tellThing(w, did.Refused, projectThing(r))
+		}
 		h.failed(w, "stop an open project", err)
 		return
 	}
+	tellThing(w, did.Accepted, projectThing(r))
 	writeJSON(w, http.StatusAccepted, map[string]string{})
 }

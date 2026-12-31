@@ -8,7 +8,7 @@ import (
 // SetCredential records the kind of c and puts its value in place, under the source's lock (see put).
 func (s Service) SetCredential(ctx context.Context, id string, revision int64, c Credential, by Actor) (Stored, error) {
 	if err := errors.Join(checkActor(by), c.Check()); err != nil {
-		return Stored{}, err
+		return Stored{}, invalid{err}
 	}
 	return s.locked(ctx, id, func() (Stored, error) {
 		if c.Kind == "none" {

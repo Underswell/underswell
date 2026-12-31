@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"time"
 
 	"underswell/internal/product"
@@ -19,7 +20,9 @@ type Installation struct {
 	// PlanEntries decodes a plan's entries from its approved review artifact with the sequencer's own decoder (console
 	// v2 S4, the operations lanes); nil shows every open plan as unreadable.
 	// LookedAt is the time of the loop's last look; nil, or false, is none.
-	LookedAt    func() (time.Time, bool)
+	LookedAt func() (time.Time, bool)
+	// ListensTo is the name of the one account Bosun listens to, the first; "" is none. The others' page says it.
+	ListensTo   func(context.Context) (string, error)
 	PlanEntries func(art storage.StoredReviewArtifact, approved, planID string) ([]PlanEntry, error)
 }
 

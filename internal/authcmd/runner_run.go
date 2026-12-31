@@ -26,6 +26,7 @@ func runRunner(ctx context.Context, cmd string, store *storage.AuthStore, std IO
 	case "revoke-runner-token":
 		ok, err := store.RevokeRunnerToken(ctx, id)
 		if err == nil && !ok {
+			std.line.gone(store.RunnerTokenRevoked(ctx, id))
 			err = fmt.Errorf("no unrevoked runner token %s", id)
 		}
 		if err != nil {
@@ -35,6 +36,7 @@ func runRunner(ctx context.Context, cmd string, store *storage.AuthStore, std IO
 	case "retire-runner":
 		ok, err := store.RetireRunner(ctx, runner)
 		if err == nil && !ok {
+			std.line.gone(store.RunnerRetired(ctx, runner))
 			err = fmt.Errorf("no unretired runner %s", runner)
 		}
 		if err != nil {

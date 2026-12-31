@@ -5,6 +5,7 @@ package vesselstate
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -13,6 +14,8 @@ var (
 	ErrNotFound = errors.New("vessel: not found")
 	// ErrConflict: the execution is settled otherwise (another digest, withdrawn or abandoned).
 	ErrConflict = errors.New("vessel: settled otherwise")
+	// ErrAlready: a person asked for what is so already, and nothing was changed.
+	ErrAlready = fmt.Errorf("already so: %w", ErrConflict)
 	// ErrInvalid: a delivery whose result or artifacts do not match the execution.
 	ErrInvalid = errors.New("vessel: the delivery does not match the execution")
 	// ErrNoToken: no live runner token with this id for an unretired runner.

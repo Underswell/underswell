@@ -34,7 +34,7 @@ func (s *Service) CompleteChallenge(ctx context.Context, value, code, source str
 		return SignedIn{}, ErrChallengeExpired
 	}
 	account, err := s.store.AccountByUsername(ctx, p.username)
-	if errors.Is(err, authstate.ErrNoAccount) || err == nil && (account.ID != p.accountID || account.TOTPOff) {
+	if errors.Is(err, authstate.ErrNoAccount) || err == nil && (account.ID != p.accountID || account.TOTPOff || account.CredentialVersion != p.version) {
 		return SignedIn{}, ErrChallengeExpired
 	}
 	if err != nil {
@@ -50,5 +50,9 @@ func (s *Service) CompleteChallenge(ctx context.Context, value, code, source str
 	if err != nil {
 		return SignedIn{}, err
 	}
-	return s.openSession(ctx, account, p.slot, slot)
+	signed, err := s.openSession(ctx, account, p.slot, slot)
+	if errors.Is(err, authstate.ErrAccountChanged) {
+		err = ErrChallengeExpired // as when the change is seen before the code is checked
+	}
+	return signed, err
 }

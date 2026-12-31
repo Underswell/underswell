@@ -47,12 +47,15 @@ func (r *Runner) resolveWithBoundary(ctx context.Context, acceptAbandoned, darwi
 	if darwin && !r.jobAccountEmpty() {
 		return errors.New("runner: job account quiescence is unconfirmed; stop uw-vessel first")
 	}
-	st, ok, err := r.Store.Load()
+	st, ok, err := r.readSlot(ctx)
 	if errors.Is(err, record.ErrCorrupt) {
 		return r.quarantineCorruptSlot()
 	}
 	if err != nil || !ok {
 		r.logf("nothing to resolve: %v", err)
+		return err
+	}
+	if err := r.ownSlot(st); err != nil {
 		return err
 	}
 	r.st = st
@@ -72,12 +75,19 @@ func (r *Runner) resolveWithBoundary(ctx context.Context, acceptAbandoned, darwi
 	if st.Phase != record.ResultSealed || !acceptAbandoned {
 		return fmt.Errorf("runner: the slot is %s; nothing for resolve to do (blocked: %q)", st.Phase, st.Blocked)
 	}
-	h, err := r.Client.Hello(ctx, r.helloMessage())
+	p, err := r.readPin(ctx, st)
+	if err != nil {
+		return err
+	}
+	h, err := r.ask(ctx, p, r.helloMessage())
 	if err != nil {
 		return err
 	}
 	if h.Outstanding != nil {
 		return fmt.Errorf("runner: execution %s is not settled on the server; not cleared", h.Outstanding.ExecutionID)
+	}
+	if err := r.unchanged(ctx, p); err != nil {
+		return err
 	}
 	err = r.deliver(ctx, x)
 	if err == nil {
@@ -115,12 +125,15 @@ func (r *Runner) resolveWithWindowsBoundary(ctx context.Context, acceptAbandoned
 	if err := guard(); err != nil {
 		return err
 	}
-	st, ok, err := r.Store.Load()
+	st, ok, err := r.readSlot(ctx)
 	if errors.Is(err, record.ErrCorrupt) {
 		return r.quarantineCorruptSlotGuarded(guard)
 	}
 	if err != nil || !ok {
 		r.logf("nothing to resolve: %v", err)
+		return err
+	}
+	if err := r.ownSlot(st); err != nil {
 		return err
 	}
 	r.st = st
@@ -143,12 +156,19 @@ func (r *Runner) resolveWithWindowsBoundary(ctx context.Context, acceptAbandoned
 	if st.Phase != record.ResultSealed || !acceptAbandoned {
 		return fmt.Errorf("runner: the slot is %s; nothing for resolve to do (blocked: %q)", st.Phase, st.Blocked)
 	}
-	h, err := r.Client.Hello(ctx, r.helloMessage())
+	p, err := r.readPin(ctx, st)
+	if err != nil {
+		return err
+	}
+	h, err := r.ask(ctx, p, r.helloMessage())
 	if err != nil {
 		return err
 	}
 	if h.Outstanding != nil {
 		return fmt.Errorf("runner: execution %s is not settled on the server; not cleared", h.Outstanding.ExecutionID)
+	}
+	if err := r.unchanged(ctx, p); err != nil {
+		return err
 	}
 	err = r.deliverGuarded(ctx, x, guard)
 	if err == nil {

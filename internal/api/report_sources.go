@@ -62,7 +62,7 @@ func (h *readsHandler) landEvents(ctx context.Context, project string, from, to 
 	ls, err := h.reps.ReportLandings(ctx, project, from, to)
 	out := []reportEvent{}
 	for _, l := range ls {
-		out = append(out, reportEvent{ID: l.DecisionID, Outcome: l.Outcome, Account: l.RequestedBy, At: l.SettledAt})
+		out = append(out, reportEvent{ID: l.DecisionID, Outcome: l.Outcome, Account: l.RequestedBy, As: l.RequestedAs, At: l.SettledAt})
 	}
 	return out, err
 }

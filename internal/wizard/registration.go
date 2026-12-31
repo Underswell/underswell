@@ -7,45 +7,61 @@ import (
 	"unicode/utf8"
 
 	"underswell/internal/auth"
+	"underswell/internal/authweb"
+	"underswell/internal/did"
 	"underswell/internal/projectname"
 )
 
 // maxFolder is the longest folder path a registration request carries.
 const maxFolder = 4096
 
-// register records the first account's registration request; the host installer applies it. The server reads and
+// register records a signed-in person's registration request; the host installer applies it. The server reads and
 // writes nothing of the folder.
 func (s *server) register(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 	if s.refusePageOnly(w, noInstallerProject) {
+		authweb.Ended(w, did.Result{Outcome: did.Refused})
 		return
 	}
-	if !p.First {
-		refuse(w, http.StatusForbidden, "not_first_account", "only the first account registers the project")
+	if !p.Person() {
+		refused(w, http.StatusForbidden, "not_a_person", "only a signed-in person registers the project")
 		return
 	}
 	body, ok := readStrings(r, "name", "folder")
 	if !ok {
-		refuse(w, http.StatusBadRequest, "bad_body", "the body must be {name, folder}")
+		refused(w, http.StatusBadRequest, "bad_body", "the body must be {name, folder}")
 		return
 	}
 	name, folder := body["name"], body["folder"]
 	if name != "" && projectname.Check(name) != nil {
-		refuse(w, http.StatusUnprocessableEntity, "name_refused", "the project name is not accepted")
+		refused(w, http.StatusUnprocessableEntity, "name_refused", "the project name is not accepted")
 		return
 	}
 	if !plainFolder(folder) {
-		refuse(w, http.StatusUnprocessableEntity, "folder_refused", "the folder must be a clean absolute path")
+		refused(w, http.StatusUnprocessableEntity, "folder_refused", "the folder must be a clean absolute path")
 		return
 	}
 	request, pending, err := s.state.Submit(name, folder)
+	thing := did.Thing{Kind: did.ProjectThing, Name: name}
 	switch {
 	case err != nil:
 		s.internal(w, err)
 	case pending:
+		outcome := did.Refused
+		if request.Name == name && request.Folder == folder {
+			outcome = did.Already
+		}
+		authweb.Ended(w, did.Result{Outcome: outcome, Thing: thing})
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "a registration is already pending", "code": "registration_pending", "id": request.ID})
 	default:
+		authweb.Ended(w, did.Result{Outcome: did.Accepted, Thing: thing})
 		writeJSON(w, http.StatusAccepted, map[string]string{"id": request.ID, "registration": "pending"})
 	}
+}
+
+// refused answers a refusal found before anything is recorded, and says it.
+func refused(w http.ResponseWriter, status int, code, text string) {
+	authweb.Ended(w, did.Result{Outcome: did.Refused})
+	refuse(w, status, code, text)
 }
 
 // plainFolder is an absolute clean path of at most maxFolder bytes, valid UTF-8, without NUL or a line end.

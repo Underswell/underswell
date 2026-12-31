@@ -123,7 +123,7 @@ type Decision struct {
 }
 
 // StoredDecision is a decision as the settled side reads it back. Role is the account's role the
-// database recorded at the insert (migration 018): "single-account-owner", "owner", or "" before 018.
+// database recorded at the insert: "admin" (migration 036), "single-account-owner" or "owner" (018), or "" before 018.
 type StoredDecision struct {
 	ID string
 	Decision

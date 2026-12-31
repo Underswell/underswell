@@ -18,7 +18,7 @@ func (s *Service) Start(ctx context.Context, username string, password []byte, c
 	}
 	if code == "" && !first.account.TOTPOff {
 		value, now := randomToken(), s.clock()
-		s.pending.open(value, pending{accountID: first.account.ID, username: first.account.Username, slot: first.slot, expires: now.Add(ChallengeTTL)}, now)
+		s.pending.open(value, pending{accountID: first.account.ID, username: first.account.Username, version: first.account.CredentialVersion, slot: first.slot, expires: now.Add(ChallengeTTL)}, now)
 		return Started{Challenge: value}, nil
 	}
 	if err := s.secondFactor(ctx, first.account, code); err != nil {

@@ -7,6 +7,7 @@ import (
 
 	"underswell/internal/api"
 	"underswell/internal/auth"
+	"underswell/internal/did"
 )
 
 // The Planner switch on today's console. The page shows the state, the last flips, a reason field
@@ -36,6 +37,7 @@ func (h *handler) plannerPage(w http.ResponseWriter, r *http.Request, p auth.Pri
 
 // P5a3: the form flips through the API's one flip. (checked)
 func (h *handler) flipSwitch(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	say(w, did.Refused, "", "")
 	fields, ok := h.form(w, r, "state", "prev_id", "reason")
 	if !ok {
 		return
@@ -49,10 +51,14 @@ func (h *handler) flipSwitch(w http.ResponseWriter, r *http.Request, p auth.Prin
 	var refusal *api.SwitchRefusal
 	switch {
 	case errors.As(err, &refusal):
+		if refusal.Already {
+			say(w, did.Already, "", "")
+		}
 		h.message(w, refusal.Status, refusal.Reason)
 	case err != nil:
 		h.internal(w, "flip the planner switch", err)
 	default:
+		say(w, did.Done, "", "")
 		w.Header().Set("HX-Redirect", PlannerPath)
 		w.WriteHeader(http.StatusNoContent)
 	}

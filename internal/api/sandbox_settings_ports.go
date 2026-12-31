@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"underswell/internal/storage"
@@ -40,10 +41,12 @@ type SandboxFacts interface{ SandboxMeasure() SandboxMeasure }
 
 type sandboxHandler struct {
 	*handler
-	reads  sandboxReads
-	writes sandboxWrites
-	sink   SandboxSink
-	facts  SandboxFacts
+	// changing is held from a change's read to its publication, so that each act names its own revision and value.
+	changing sync.Mutex
+	reads    sandboxReads
+	writes   sandboxWrites
+	sink     SandboxSink
+	facts    SandboxFacts
 }
 
 func (h *sandboxHandler) measure() SandboxMeasure {

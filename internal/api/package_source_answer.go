@@ -3,12 +3,13 @@ package api
 import (
 	"errors"
 	"net/http"
+	"underswell/internal/did"
 
 	"underswell/internal/auth"
 	"underswell/internal/pkgsource"
 )
 
-// actorOf is the change's author: the first account through its browser session.
+// actorOf is the change's author: a person through her browser session.
 func actorOf(p auth.Principal) pkgsource.Actor {
 	return pkgsource.Actor{AccountID: p.AccountID, Via: "session"}
 }
@@ -28,6 +29,7 @@ func (h *sourcesHandler) answer(w http.ResponseWriter, what string, status int, 
 	}
 	switch {
 	case err == nil:
+		tellThing(w, did.Done, did.Thing{Kind: did.SourceThing, ID: got.ID, Name: got.Name})
 		writeJSON(w, status, sourceView(got))
 	case errors.Is(err, pkgsource.ErrMoved):
 		refuse(w, http.StatusConflict, pkgsource.ErrMoved.Error())

@@ -19,7 +19,7 @@ const (
 // Accounts is what the wizard asks of the auth service.
 type Accounts interface {
 	AccountsExist(context.Context) (bool, error)
-	CreateFirstAccountWithoutTOTP(context.Context, string, []byte) (auth.Enrollment, error)
+	CreateFirstAccountOnPage(context.Context, string, []byte) (auth.Enrollment, error)
 	Start(context.Context, string, []byte, string, string) (auth.Started, error)
 }
 

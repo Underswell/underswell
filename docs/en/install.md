@@ -53,6 +53,8 @@ If you prefer the terminal: `underswell enroll`, and type a new password twice.
 An account that you already have stays, with its user name. Leave the TOTP code empty when you sign in. A console
 session lasts 24 hours without activity and 7 days at most. Use **Sign out** to end it.
 
+To let other people in, each with their own account, see [More people](people.md).
+
 ## 4. The web console
 
 The console comes with the installation: the install line places it, and `underswell upgrade` takes the new one

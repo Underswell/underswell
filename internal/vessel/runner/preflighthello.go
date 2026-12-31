@@ -2,9 +2,11 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"underswell/internal/vessel/record"
 	"underswell/internal/vessel/wire"
 )
 
@@ -17,32 +19,38 @@ type Check struct {
 // preflightHello: the server answers on the configured address with protocol 1, the pinned instance
 // id, a token expiry in the future and a clock within 60 s.
 func (r *Runner) preflightHello(ctx context.Context) []Check {
-	return r.preflightHelloFor(ctx, false)
+	st, _, err := r.readSlot(ctx)
+	if err != nil {
+		return []Check{{"pinned server instance", err.Error(), false}}
+	}
+	return r.preflightHelloFor(ctx, st, false)
 }
 
-// preflightHelloFor runs the hello checks; with retry, used only at startup after passing local
-// checks, the hello request alone is repeated by r.retry, awaiting a credential on 401, and an
-// unreadable connection file after a successful hello is one failed check with a fixed detail.
-func (r *Runner) preflightHelloFor(ctx context.Context, retry bool) []Check {
-	var h wire.HelloReply
-	var err error
-	if retry {
-		h, err = r.retryStartupHello(ctx)
-	} else {
-		h, err = r.Client.Hello(ctx, r.helloMessage())
-	}
-	if err != nil {
-		return []Check{{"hello at " + r.Cfg.ServerURL, err.Error(), false}}
-	}
-	k, connOK := r.loadPreflightConn(retry)
-	if !connOK {
+// preflightHelloFor runs the hello checks for the slot the caller has read; with retry, used only at startup after passing local
+// checks, the hello request alone is repeated by r.retry, awaiting a credential on 401. A refusal
+// of readPin sends nothing and is one failed check.
+func (r *Runner) preflightHelloFor(ctx context.Context, st record.State, retry bool) []Check {
+	p, err := r.readPin(ctx, st)
+	if errors.Is(err, ErrPinUnread) {
 		return []Check{{"connection state", "connection state unreadable", false}}
 	}
-	pinOK := r.checkPreflightPin(k.ServerInstanceID, h.ServerInstanceID)
+	if err != nil {
+		return []Check{{"pinned server instance", err.Error(), false}}
+	}
+	var h wire.HelloReply
+	if retry {
+		h, err = r.retryStartupHello(ctx, p)
+	} else {
+		h, err = r.ask(ctx, p, r.helloMessage())
+	}
+	pinOK := !errors.Is(err, ErrPinMismatch)
+	if pinOK && err != nil {
+		return []Check{{"hello at " + r.Cfg.ServerURL, err.Error(), false}}
+	}
 	skew := r.Now().Sub(h.ServerTime)
 	checks := []Check{
 		{"hello at " + r.Cfg.ServerURL, "protocol " + fmt.Sprint(h.Protocol), h.Protocol == wire.Protocol},
-		{"pinned server instance", "answered " + h.ServerInstanceID + ", pinned " + k.ServerInstanceID, pinOK},
+		{"pinned server instance", "answered " + h.ServerInstanceID + ", pinned " + p.instance, pinOK},
 		{"token expiry", h.TokenExpiry.UTC().Format(time.RFC3339), h.TokenExpiry.After(r.Now())},
 		{"clock skew under 60 s", skew.String(), skew < time.Minute && skew > -time.Minute},
 	}
@@ -52,28 +60,15 @@ func (r *Runner) preflightHelloFor(ctx context.Context, retry bool) []Check {
 	return checks
 }
 
-func (r *Runner) loadPreflightConn(startup bool) (Conn, bool) {
-	conn, err := r.Cfg.LoadConn()
-	return conn, !startup || err == nil
-}
-
-func (r *Runner) retryStartupHello(ctx context.Context) (wire.HelloReply, error) {
+func (r *Runner) retryStartupHello(ctx context.Context, p pin) (wire.HelloReply, error) {
 	msg := r.helloMessage()
 	var reply wire.HelloReply
 	err := r.retry(ctx, true, func(ctx context.Context) error {
 		var err error
-		reply, err = r.Client.Hello(ctx, msg)
+		reply, err = r.ask(ctx, p, msg)
 		return err
 	})
 	return reply, err
-}
-
-func (r *Runner) checkPreflightPin(pinned, answered string) bool {
-	pinOK := pinned == "" || pinned == answered
-	if !pinOK {
-		r.Client.Stop()
-	}
-	return pinOK
 }
 
 func (r *Runner) preflightMount() Check {

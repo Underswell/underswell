@@ -33,8 +33,12 @@ func upgrade(ctx context.Context, std IO, env Env, c Command) error {
 		if err != nil {
 			return err
 		}
-		if !registered && !hasOpenImages(ctx, env) {
-			return errors.New(projectlessRefusal)
+		if !registered {
+			if some, err := hasOpenImages(ctx, env); err != nil {
+				return err
+			} else if !some {
+				return errors.New(projectlessRefusal)
+			}
 		}
 	}
 	if handed, err := handToRelease(env, target, []string{"upgrade", target}); handed || err != nil {
@@ -63,7 +67,9 @@ func upgrade(ctx context.Context, std IO, env Env, c Command) error {
 		return err
 	}
 	if !open && !registered {
-		if !hasOpenImages(ctx, env) {
+		if some, err := hasOpenImages(ctx, env); err != nil {
+			return err
+		} else if !some {
 			return errors.New(projectlessRefusal)
 		}
 		return upgradeProjectless(ctx, std, env, target)

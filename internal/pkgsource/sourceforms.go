@@ -29,3 +29,6 @@ func distinct(values []string) bool {
 	}
 	return true
 }
+
+// ValidName reports whether name has the form of a source's name.
+func ValidName(name string) bool { return nameForm.MatchString(name) }

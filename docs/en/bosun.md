@@ -72,6 +72,7 @@ before landing, and a failure is a failure, even if the command says that it wen
 
 - It does not push to GitHub or to any other server. Your changes stay in the project on your computer.
 - It sends no mail and no messages. You talk with it in the web console.
+- With several people in one installation, only the first account writes to it.
 - It works on its own list, one task at a time. The plans that you make in Underswell stay in your hands.
 - It does not promise code without defects. It shows you what was proved, and what was not.
 

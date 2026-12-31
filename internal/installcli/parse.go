@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"underswell/internal/auth"
 	"underswell/internal/openimage"
 )
 
@@ -29,6 +30,7 @@ type Command struct {
 var usageLines = []string{
 	"usage: underswell up | down | status | enroll",
 	"       underswell wizard",
+	"       underswell password-link [--user NAME]  (a link to choose a new password; default: the first account)",
 	"       underswell project add [--open [--real-services]] [NAME] FOLDER",
 	"         [--on NAME | --on USER@HOST[:PORT] --key FILE --known-hosts FILE]  (--open: the commands run there by ssh)",
 	"       underswell project run|stop|open|status NAME",
@@ -68,6 +70,14 @@ func Parse(args []string) (Command, error) {
 			return Command{}, fmt.Errorf("%s takes no argument", name)
 		}
 		return Command{Name: name}, nil
+	case "password-link":
+		switch {
+		case len(rest) == 0:
+			return Command{Name: name}, nil
+		case len(rest) == 2 && rest[0] == "--user" && auth.ValidateUsername(rest[1]) == nil:
+			return Command{Name: name, Value: rest[1]}, nil
+		}
+		return Command{}, errors.New("password-link takes --user NAME, a name of the console, or nothing")
 	case "login":
 		if len(rest) == 3 && rest[1] == "--slot" && (rest[2] == "1" || rest[2] == "2") {
 			rest, slot = rest[:1], int(rest[2][0]-'0')

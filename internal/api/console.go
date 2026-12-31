@@ -165,6 +165,7 @@ func (c *Console) Decide(ctx context.Context, accountID, id string, req Decision
 type LandingView struct {
 	Outcome, FinalCommit, ExpectedOld, Observed, Reason string
 	AlreadyThere                                        bool
+	Again                                               bool // the result was stored before this request
 }
 
 // Land asks the engine to land the decision id as accountID, through the same port as POST
@@ -175,7 +176,8 @@ func (c *Console) Land(ctx context.Context, accountID, decisionID string) (Landi
 	if !uuid.MatchString(decisionID) {
 		return LandingView{}, ErrUnknown
 	}
-	if err := c.h.landings.Land(ctx, decisionID, accountID); err != nil {
+	again, err := c.h.landings.Land(ctx, decisionID, accountID)
+	if err != nil {
 		if errors.Is(err, storage.ErrNoDecision) {
 			return LandingView{}, ErrUnknown
 		}
@@ -189,5 +191,5 @@ func (c *Console) Land(ctx context.Context, accountID, decisionID string) (Landi
 		return LandingView{}, err
 	}
 	return LandingView{Outcome: res.Outcome, FinalCommit: res.FinalCommit, ExpectedOld: res.ExpectedOld, Observed: res.Observed,
-		Reason: res.Reason, AlreadyThere: res.AlreadyThere}, nil
+		Reason: res.Reason, AlreadyThere: res.AlreadyThere, Again: again}, nil
 }

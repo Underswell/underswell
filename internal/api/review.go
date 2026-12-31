@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"underswell/internal/auth"
+	"underswell/internal/did"
 	"underswell/internal/position"
 	"underswell/internal/storage"
 )
@@ -314,6 +315,7 @@ func (e *DecisionConflict) Error() string { return "the task already has a decis
 // decision, whatever the request; a decision that does not bind answers 422 with the reason.
 func (h *handler) decide(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 	id := r.PathValue("id")
+	tell(w, did.Refused, did.TaskThing, id)
 	if !uuid.MatchString(id) {
 		refuse(w, http.StatusNotFound, "unknown task")
 		return
@@ -323,6 +325,14 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request, p auth.Principa
 		refuseBody(w, err, "invalid decision body: "+err.Error())
 		return
 	}
+	var precise []did.Act // the route's act says only that a decision was sent: this says which
+	switch req.Action {
+	case "approve":
+		precise = []did.Act{did.Approved}
+	case "reject":
+		precise = []did.Act{did.Rejected}
+	}
+	tell(w, did.Refused, did.TaskThing, id, precise...)
 	d, err := h.recordDecision(r.Context(), p, id, req)
 	var invalid *InvalidDecision
 	var conflict *DecisionConflict
@@ -334,12 +344,17 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request, p auth.Principa
 	case errors.As(err, &rebuilt):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": rebuilt.Error(), "code": "task-rebuilt", "rebuilt_as": rebuilt.RebuiltAs})
 	case errors.As(err, &conflict):
+		if conflict.Original.Action == req.Action { // it was so before; who did it first stays the author
+			tell(w, did.Already, did.DecisionThing, conflict.Original.ID, precise...)
+		}
 		writeJSON(w, http.StatusConflict, map[string]any{"error": conflict.Error(), "code": "decision-exists", "decision": decisionJSON(conflict.Original)})
 	case errors.As(err, &refused):
 		refuse(w, http.StatusUnprocessableEntity, refused.Reason)
 	case err != nil:
+		tell(w, did.Unknown, did.TaskThing, id, precise...)
 		h.internal(w, "decide", err)
 	default:
+		tell(w, did.Done, did.DecisionThing, d.ID, precise...)
 		writeJSON(w, http.StatusCreated, decisionJSON(d))
 	}
 }

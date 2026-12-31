@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"time"
+	"underswell/internal/did"
 
 	"underswell/internal/exclusions"
 	"underswell/internal/storage"
@@ -14,7 +15,7 @@ import (
 
 // runExclusions checks that the account is the first account, before anything is read or stored, then applies the change, the way
 // host, and prints the exclusions as stored after it; a list is the first account's too.
-func runExclusions(ctx context.Context, cmd string, f exclusionFlags, out io.Writer, svc exclusions.Service, accounts accountStore) error {
+func runExclusions(ctx context.Context, cmd string, f exclusionFlags, out io.Writer, svc exclusions.Service, accounts accountStore, lines ...*hostLine) error {
 	var got exclusions.Setting
 	id, err := accounts.OwnerAccount(ctx, f.o.Username)
 	if err != nil {
@@ -39,6 +40,11 @@ func runExclusions(ctx context.Context, cmd string, f exclusionFlags, out io.Wri
 		err = fmt.Errorf("%w; run the command again", err)
 	}
 	if err == nil {
+		if !got.Changed {
+			for _, l := range lines {
+				l.say(did.Already)
+			}
+		}
 		printExclusions(out, got)
 	}
 	return err

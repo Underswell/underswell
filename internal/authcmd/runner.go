@@ -7,6 +7,8 @@ import (
 	"io"
 	"regexp"
 	"time"
+
+	"underswell/internal/did"
 )
 
 // UW Vessel C1 V7: the runner registrations. No secret crosses: register-runner-token takes only
@@ -50,6 +52,14 @@ func runnerCmd(ctx context.Context, args []string, std IO, open Opener, fail fun
 	}
 	if !want[args[0]] {
 		return fail(2, "%s: wrong or missing flags (--name NAME, --runner RUNNER-UUID, --id 16 hex, --digest 64 hex)%s%s", args[0], nl, usage)
+	}
+	switch args[0] {
+	case "register-runner":
+		std.line.about(did.Thing{Kind: did.RunnerThing, Name: name})
+	case "retire-runner":
+		std.line.about(did.Thing{Kind: did.RunnerThing, ID: runner})
+	default:
+		std.line.about(did.Thing{Kind: did.TokenThing, ID: id})
 	}
 	store, closeStore, err := open(ctx, o)
 	if err != nil {

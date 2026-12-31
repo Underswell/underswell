@@ -9,11 +9,11 @@ import (
 	"underswell/internal/pkgsource"
 )
 
-// Dynamic sandbox slice 2, plan SW1 (auth surface): the company package sources and the image trust settings in
-// the server's route table. Every one of their routes is the first account's browser session only, the guard of
-// the Planner switch's flip: authweb refuses a bearer (the agent's included) and a request with no session before
-// the handler, and the handler refuses another account before it reads or writes. A credential write takes the
-// password again (auth.Service.Reenter).
+// Dynamic sandbox slice 2, plan SW1 (auth surface): the company package sources and the image trust settings in the
+// server's route table. Every one of their routes is a signed-in person's browser session only, the guard of the
+// Planner switch's flip: authweb refuses a bearer (the agent's included) and a request with no session before the
+// handler, and the handler refuses a principal that is no person before it reads or writes. A credential write takes
+// the password again (auth.Service.Reenter).
 
 // sourceSecretsDir is where the application container mounts the uw-source-secrets volume, read-write: the
 // credential files of the sources, one per source (installcli's sourcesDir, kept equal to it by the wiring checks).
@@ -23,6 +23,7 @@ const sourceSecretsDir = "/srv/underswell/.config/underswell/package-sources"
 type settingsStore interface {
 	pkgsource.Store
 	imagetrust.Store
+	api.HistoryStore
 }
 
 // settingsFor is the routes over the uw_auth store, with the credential files in the directory dir (the source-secrets

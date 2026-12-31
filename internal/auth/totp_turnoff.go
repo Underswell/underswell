@@ -1,6 +1,11 @@
 package auth
 
-import "context"
+import (
+	"context"
+	"errors"
+
+	"underswell/internal/authstate"
+)
 
 // TurnTOTPOff turns TOTP off for an account whose TOTP is on. The sealed secret is kept: turning
 // TOTP on again shows the same secret (no rotation in the MVP).
@@ -12,7 +17,10 @@ func (s *Service) TurnTOTPOff(ctx context.Context, username string, password []b
 	if account.TOTPOff {
 		return ErrTOTPAlreadyOff
 	}
-	done, err := s.store.TurnTOTPOff(ctx, account.ID)
+	done, err := s.store.TurnTOTPOff(ctx, account.ID, account.CredentialVersion)
+	if errors.Is(err, authstate.ErrAccountChanged) {
+		return ErrUnauthenticated
+	}
 	if err != nil {
 		return err
 	}

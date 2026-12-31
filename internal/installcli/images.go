@@ -24,6 +24,7 @@ type Images struct {
 	Profile     string // retired: a language profile never picks the image the server runs (profile_image.go)
 	Port        string // the console's port on the host (port.go); empty: 7421
 	Limits      string // the installation's limits (limits.go); empty: the server's defaults
+	Quiet       bool   // no look for a new version (newer_record.go)
 	Pins        string // the recorded overlay of the toolchain policy (toolpins_record.go), as a plain absolute path; empty: none
 	Console     string // the console v2 bundle's build (console.go); empty: the embedded page and console v1
 	ConsoleDir  string // the placed copy of that bundle, which the application mounts read-only

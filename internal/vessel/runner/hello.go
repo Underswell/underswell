@@ -2,18 +2,22 @@ package runner
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"runtime"
 	"time"
 
 	"underswell/internal/vessel/hostinfo"
+	"underswell/internal/vessel/record"
 	"underswell/internal/vessel/wire"
 )
 
-// ErrPinMismatch is a hello answered by another server instance than the pinned one: discovery
-// stops and the token is not sent to that connection again.
-var ErrPinMismatch = errors.New("runner: the server instance id differs from the pinned one")
+// ownSlot refuses a slot that names another connection than the configured one.
+func (r *Runner) ownSlot(st record.State) error {
+	if st.ConnID != r.Cfg.ConnID {
+		return fmt.Errorf("runner: the slot names connection %s, not %s", st.ConnID, r.Cfg.ConnID)
+	}
+	return nil
+}
 
 func (r *Runner) helloMessage() wire.Hello {
 	r.tools = r.Cfg.ProbeTools()
@@ -26,27 +30,22 @@ func (r *Runner) helloMessage() wire.Hello {
 		Name: r.Cfg.Name, Tools: r.tools, FreeDiskBytes: free}
 }
 
-// hello says hello once and checks the protocol and the pinned server instance id (pinning it at the
-// first hello); it records the token expiry.
-func (r *Runner) hello(ctx context.Context) (wire.HelloReply, error) {
-	rep, err := r.Client.Hello(ctx, r.helloMessage())
+// hello says hello once, compares the reply with the turn's pin p, then the protocol, and pins the
+// server instance at the first hello; it records the token expiry.
+func (r *Runner) hello(ctx context.Context, p pin) (wire.HelloReply, error) {
+	rep, err := r.ask(ctx, p, r.helloMessage())
 	if err != nil {
 		return rep, err
 	}
-	k, err := r.Cfg.LoadConn()
-	switch {
-	case err != nil:
-		return rep, err
-	case rep.Protocol != wire.Protocol:
+	if rep.Protocol != wire.Protocol {
 		return rep, fmt.Errorf("runner: the server speaks protocol %d", rep.Protocol)
-	case k.ServerInstanceID != "" && k.ServerInstanceID != rep.ServerInstanceID:
-		r.Client.Stop()
-		r.logf("PINNED SERVER INSTANCE MISMATCH: pinned %s, answered %s; the token is not sent again", k.ServerInstanceID, rep.ServerInstanceID)
-		return rep, ErrPinMismatch
 	}
 	r.expiry = rep.TokenExpiry
 	if rep.TokenExpiry.Sub(r.Now()) < 24*time.Hour {
 		r.logf("warning: the runner token expires at %s; renew it", rep.TokenExpiry.UTC().Format(time.RFC3339))
+	}
+	if err := r.unchanged(ctx, p); err != nil {
+		return rep, err
 	}
 	return rep, r.Cfg.SaveConn(Conn{ServerURL: r.Cfg.ServerURL, RunnerID: rep.RunnerID, ServerInstanceID: rep.ServerInstanceID,
 		Protocol: wire.Protocol, TokenExpiry: rep.TokenExpiry})

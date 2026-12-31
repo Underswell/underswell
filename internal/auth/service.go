@@ -25,6 +25,8 @@ import (
 var (
 	// ErrUnauthenticated is every refused credential: absent, unknown, wrong, replayed, expired
 	// or revoked. The caller never learns which.
+	// ErrEmail refuses what is not one bare address.
+	ErrEmail           = errors.New("not one e-mail address")
 	ErrUnauthenticated = errors.New("not authenticated")
 	// ErrRateLimited is a sign-in refused by the limit, before any credential is checked.
 	ErrRateLimited = errors.New("too many sign-in attempts; wait for the window to pass")
@@ -92,6 +94,11 @@ type Service struct {
 	compare func(x, y []byte) int
 	// pending holds the sign-in challenges, in memory only.
 	pending challenges
+	// linkUse lets one use of a link's key be hashed and stored at a time; hashing bounds the hashes of all keys.
+	linkUse turns
+	hashing chan struct{}
+	// hash is a field too, so that it can be observed.
+	hash func(password []byte) (string, error)
 }
 
 // New builds the service. A nil store, key loader or clock is refused (a nil port is a failing
@@ -121,6 +128,7 @@ func New(c Config) (*Service, error) {
 		store: c.Store, sealer: sealer, clock: c.Clock, decoyHash: decoy,
 		decoyDigest: sha256.Sum256(randomBytes(tokenBytes)),
 		verify:      VerifyPassword, compare: subtle.ConstantTimeCompare,
+		hash: HashPassword, hashing: make(chan struct{}, linkHashes),
 	}, nil
 }
 
@@ -133,16 +141,22 @@ func (s *Service) AccountsExist(ctx context.Context) (bool, error) { return s.st
 
 // CreateFirstAccount creates the one first account with a new TOTP secret.
 func (s *Service) CreateFirstAccount(ctx context.Context, username string, password []byte) (Enrollment, error) {
-	return s.createFirst(ctx, username, password, false)
+	return s.createFirst(ctx, username, password, false, false)
 }
 
 // CreateFirstAccountWithoutTOTP creates the one first account with TOTP off: a sealed secret is
 // stored, never shown, and URI is empty.
 func (s *Service) CreateFirstAccountWithoutTOTP(ctx context.Context, username string, password []byte) (Enrollment, error) {
-	return s.createFirst(ctx, username, password, true)
+	return s.createFirst(ctx, username, password, true, false)
 }
 
-func (s *Service) createFirst(ctx context.Context, username string, password []byte, off bool) (Enrollment, error) {
+// CreateFirstAccountOnPage is CreateFirstAccountWithoutTOTP for the setup page: the account and the line that it
+// was made are stored together.
+func (s *Service) CreateFirstAccountOnPage(ctx context.Context, username string, password []byte) (Enrollment, error) {
+	return s.createFirst(ctx, username, password, true, true)
+}
+
+func (s *Service) createFirst(ctx context.Context, username string, password []byte, off, onPage bool) (Enrollment, error) {
 	if err := ValidateUsername(username); err != nil {
 		return Enrollment{}, err
 	}
@@ -159,7 +173,7 @@ func (s *Service) createFirst(ctx context.Context, username string, password []b
 	if err != nil {
 		return Enrollment{}, err
 	}
-	if err := s.store.CreateFirstAccount(ctx, authstate.NewAccount{ID: id, Username: username, PasswordHash: hash, TOTPSealed: sealed, TOTPOff: off}); err != nil {
+	if err := s.store.CreateFirstAccount(ctx, authstate.NewAccount{ID: id, Username: username, PasswordHash: hash, TOTPSealed: sealed, TOTPOff: off, OnPage: onPage}); err != nil {
 		return Enrollment{}, err
 	}
 	if off {
@@ -179,7 +193,11 @@ func enrollmentURI(username string, secret []byte) string {
 }
 
 // SignedIn is a new session: the token goes in the cookie, the CSRF token to the page.
-type SignedIn struct{ Token, CSRF, Username string }
+type SignedIn struct {
+	Token, CSRF, Username string
+	// Unopened says why no session was opened when a link's work is already stored.
+	Unopened error
+}
 
 // SignIn checks the limit, the password and the TOTP code, and opens a new session with a new,
 // server-generated token. source is the connection's IP, never a header.
@@ -202,7 +220,13 @@ type Principal struct {
 	First                                         bool
 	IdleExpires, AbsoluteExpires                  time.Time
 	TOTP                                          bool
+	// session is the digest of the session token, set by Session: what asks for a token from the console.
+	session string
 }
+
+// Person says that p is a live account's browser session: what may change the installation's settings (design of people,
+// section 5). A removed account has no session and no token; a token is never a person here.
+func (p Principal) Person() bool { return p.Via == ViaSession && p.AccountID != "" }
 
 // Session authenticates a session token. It only reads: no GET writes.
 func (s *Service) Session(ctx context.Context, token string) (Principal, error) {
@@ -217,7 +241,7 @@ func (s *Service) Session(ctx context.Context, token string) (Principal, error) 
 		return Principal{}, err
 	}
 	return Principal{AccountID: r.AccountID, Username: r.Username, Via: ViaSession, CSRF: r.CSRF, First: r.First,
-		IdleExpires: r.IdleExpires, AbsoluteExpires: r.AbsoluteExpires, TOTP: r.TOTP}, nil
+		IdleExpires: r.IdleExpires, AbsoluteExpires: r.AbsoluteExpires, TOTP: r.TOTP, session: string(digest(token))}, nil
 }
 
 // CSRFMatches compares a received CSRF token with the session's, in constant time.
@@ -261,7 +285,11 @@ func (s *Service) Mint(ctx context.Context, p Principal, ttl time.Duration) (Iss
 	if p.Via != ViaSession {
 		return Issued{}, ErrNeedsSession
 	}
-	return s.issue(ctx, p.AccountID, BearerKind, ttl)
+	var session []byte
+	if p.session != "" {
+		session = []byte(p.session)
+	}
+	return s.issue(ctx, p.AccountID, BearerKind, ttl, session)
 }
 
 // MintPM issues a pm bearer token for the named account, living ttl (at most authstate.MaxBearerTTL). Only
@@ -291,17 +319,20 @@ func (s *Service) mintFor(ctx context.Context, username, kind string, ttl time.D
 	if err != nil {
 		return Issued{}, err
 	}
-	return s.issue(ctx, a.ID, kind, ttl)
+	return s.issue(ctx, a.ID, kind, ttl, nil)
 }
 
 // issue is the one path that makes a token, both kinds.
-func (s *Service) issue(ctx context.Context, accountID, kind string, ttl time.Duration) (Issued, error) {
+func (s *Service) issue(ctx context.Context, accountID, kind string, ttl time.Duration, session []byte) (Issued, error) {
 	if err := authstate.ValidateBearerTTL(ttl); err != nil {
 		return Issued{}, err
 	}
 	id := hex.EncodeToString(randomBytes(bearerIDBytes))
 	secret := randomToken()
-	expires, err := s.store.CreateBearer(ctx, authstate.NewBearer{ID: id, AccountID: accountID, Kind: kind, SecretDigest: digest(secret), TTL: ttl})
+	expires, err := s.store.CreateBearer(ctx, authstate.NewBearer{ID: id, AccountID: accountID, Kind: kind, SecretDigest: digest(secret), TTL: ttl, SessionDigest: session})
+	if errors.Is(err, authstate.ErrAccountChanged) || errors.Is(err, authstate.ErrNoSession) {
+		return Issued{}, ErrUnauthenticated
+	}
 	if err != nil {
 		return Issued{}, err
 	}
@@ -368,6 +399,9 @@ func randomBytes(n int) []byte {
 	_, _ = rand.Read(b)
 	return b
 }
+
+// NewID is a new id for a row whose maker is not the service, as the machine's password link.
+func NewID() string { return newUUID() }
 
 // newUUID is a random (version 4) UUID: the account id, made here because it is the additional
 // data of the TOTP seal before the row exists.

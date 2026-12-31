@@ -83,7 +83,11 @@ func openJob(ctx context.Context, o Options, d openimage.Docker, out io.Writer) 
 	agent := engine.OpenAgent{Engine: eng, Project: o.OpenJob, Entry: sounder, Words: new(string),
 		Usage: func(u json.RawMessage) { fmt.Fprintf(out, "model usage: %s\n", u) }, Live: liveLines(out)}
 	d.Folder = o.OpenFolder
-	return discoverOpen(ctx, d, openimage.Limits{CPUs: o.Limits.CPUs, Memory: o.Limits.Memory}, o.OpenJob, os.Getenv(openimage.SayEnv), o.OpenSaid, agent, out)
+	words, err := openimage.ReadSaid(os.Getenv(openimage.SayEnv))
+	if err != nil {
+		return err // before any message is written as told: the originals stay
+	}
+	return discoverOpen(ctx, d, openimage.Limits{CPUs: o.Limits.CPUs, Memory: o.Limits.Memory}, o.OpenJob, words, o.OpenSaid, agent, out)
 }
 
 // The loop and the commit: what discoverOpen gives them can be watched.
@@ -95,6 +99,9 @@ var (
 // discoverOpen is piece C's loop from the project's newest image: one line for every step, then what
 // Underswell says of the result. A project that does not run is a result, not an error.
 func discoverOpen(ctx context.Context, d openimage.Docker, limits openimage.Limits, project, words, said string, agent opendiscover.Agent, out io.Writer) error {
+	if words == "" && said != "" {
+		return errors.New("this job was given messages without their words: nothing was done, and they wait")
+	}
 	prefix := d.Prefix
 	if prefix == "" {
 		prefix = "uw-open-"

@@ -25,6 +25,7 @@ import (
 	"reflect"
 
 	"underswell/internal/authweb"
+	"underswell/internal/did"
 	"underswell/internal/exclusions"
 	"underswell/internal/models"
 	"underswell/internal/position"
@@ -185,7 +186,7 @@ func Routes(c Config) ([]authweb.Route, *Console, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	h.inst, h.runtimes = c.Installation, c.Runtimes
+	h.inst, h.runtimes, h.keys = c.Installation, c.Runtimes, c.Keys
 	sw := &switchHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewSwitchWriterOf(c.Decisions), wake: c.Wake}
 	as := &assignmentHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewAssignmentWriterOf(c.Decisions), keys: c.Keys, runtimes: c.Runtimes, def: c.Default}
 	sb := &sandboxHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewSandboxSettingsWriterOf(c.Decisions), sink: c.SandboxSink, facts: c.SandboxFacts}
@@ -203,8 +204,8 @@ func Routes(c Config) ([]authweb.Route, *Console, error) {
 func Table() []authweb.Route {
 	t := append(append(append(append(append(routeTable(nil), switchRoutes(nil)...), assignmentRoutes(nil)...), sandboxRoutes(nil)...), vesselRoutes(nil)...), consoleReadRoutes(nil)...)
 	t = append(append(t, exclusionsRoutes(nil)...), append(openRoutes(nil), machineRoutes(nil)...)...)
-	t = append(t, BosunSayRoutes(nil, storage.BosunPlace{}, nil, nil)...)                                       // the server mounts it (server.newHandler)
-	return append(append(append(t, sourceRoutes(nil)...), SourceCheckRoutes(nil, nil)...), trustRoutes(nil)...) // SW1 and CK2: the server mounts them (server.settingsFor, checkRoutes)
+	t = append(t, BosunSayRoutes(nil, storage.BosunPlace{}, nil, nil)...)                                                                      // the server mounts it (server.newHandler)
+	return append(append(append(t, sourceRoutes(nil)...), SourceCheckRoutes(nil, nil)...), append(trustRoutes(nil), historyRoutes(nil)...)...) // SW1, CK2 and the history: the server mounts them (server.newServed)
 }
 
 type handler struct {
@@ -213,24 +214,26 @@ type handler struct {
 	log      *slog.Logger
 	inst     Installation
 	runtimes []string
+	keys     []models.Key
 }
 
 func routeTable(h *handler) []authweb.Route {
 	return []authweb.Route{
-		{Method: http.MethodPost, Path: "/api/tasks", Auth: authweb.SessionOrAnyBearer, Handle: h.create, BodyLimit: authweb.TaskCreateBodyLimit},
+		{Method: http.MethodPost, Path: "/api/tasks", Auth: authweb.SessionOrAnyBearer, Act: did.Asked, Handle: h.create, BodyLimit: authweb.TaskCreateBodyLimit},
 		{Method: http.MethodGet, Path: "/api/tasks/context", Auth: authweb.SessionOrAnyBearer, Handle: h.taskContext},
 		{Method: http.MethodGet, Path: "/api/tasks/{id}", Auth: authweb.SessionOrAnyBearer, Handle: h.task},
 		{Method: http.MethodGet, Path: "/api/runs/{id}", Auth: authweb.SessionOrAnyBearer, Handle: h.run},
 		{Method: http.MethodGet, Path: "/api/tasks/{id}/candidate", Auth: authweb.SessionOrAnyBearer, Handle: h.candidate},
-		{Method: http.MethodPost, Path: "/api/tasks/{id}/decisions", Auth: authweb.SessionOrBearer, Handle: h.decide},
+		{Method: http.MethodPost, Path: "/api/tasks/{id}/decisions", Auth: authweb.SessionOrBearer, Act: did.Decided, Handle: h.decide},
 		{Method: http.MethodGet, Path: "/api/decisions/{id}", Auth: authweb.SessionOrBearer, Handle: h.decision},
-		{Method: http.MethodPost, Path: "/api/decisions/{id}/land", Auth: authweb.SessionOrBearer, Handle: h.land},
-		{Method: http.MethodPost, Path: "/api/decisions/{id}/export", Auth: authweb.SessionOrBearer, Handle: h.export},
-		{Method: http.MethodPost, Path: "/api/tasks/{id}/runs", Auth: authweb.SessionOrBearer, Handle: h.runTask},
-		{Method: http.MethodPost, Path: "/api/tasks/{id}/rebuild", Auth: authweb.SessionOrBearer, Handle: h.rebuild}, // lanes B: the decide route's guard
+		{Method: http.MethodPost, Path: "/api/decisions/{id}/land", Auth: authweb.SessionOrBearer, Act: did.Landed, Handle: h.land},
+		{Method: http.MethodPost, Path: "/api/decisions/{id}/export", Auth: authweb.SessionOrBearer, Act: did.Exported, Handle: h.export},
+		{Method: http.MethodPost, Path: "/api/tasks/{id}/runs", Auth: authweb.SessionOrBearer, Act: did.RanAgain, Handle: h.runTask},
+		{Method: http.MethodPost, Path: "/api/tasks/{id}/rebuild", Auth: authweb.SessionOrBearer, Act: did.Rebuilt, Handle: h.rebuild}, // lanes B: the decide route's guard
 		{Method: http.MethodGet, Path: "/api/tasks", Auth: authweb.SessionOrAnyBearer, Handle: h.list},
 		{Method: http.MethodGet, Path: "/api/tasks/{id}/phases", Auth: authweb.SessionOrAnyBearer, Handle: h.phases},
 		{Method: http.MethodGet, Path: "/api/status", Auth: authweb.BrowserSession, Handle: h.status},
+		{Method: http.MethodGet, Path: "/api/newer", Auth: authweb.BrowserSession, Handle: h.newer},
 	}
 }
 

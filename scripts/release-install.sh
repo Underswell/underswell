@@ -36,6 +36,7 @@ out=dist/$version
 [ ! -e "$out" ] || stop "$out exists: a release is built once; remove it yourself to build again"
 # UW_ARCH=arm64 builds the release for arm64 too (UW_BUILDER: scripts/build-install-images.sh).
 case "${UW_ARCH:-}" in ""|amd64) arm= ;; arm64) arm=yes ;; *) stop "UW_ARCH is amd64 or arm64: $UW_ARCH" ;; esac
+export UW_VERSION=$version
 [ -z "$arm" ] || UW_ARCH=arm64 bash scripts/build-install-images.sh
 UW_ARCH= bash scripts/build-install-images.sh
 mkdir -p "$out"

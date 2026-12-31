@@ -27,7 +27,7 @@ func (s Service) Current(ctx context.Context, project string) (Setting, error) {
 }
 
 // change checks the ask, works out the new names from the current ones and stores a revision when they differ.
-func (s Service) change(ctx context.Context, project, reason, def string, by Actor, next func(have []string) ([]string, error)) (Setting, error) {
+func (s Service) change(ctx context.Context, project, reason, def string, by Actor, next func(revision int64, have []string) ([]string, error)) (Setting, error) {
 	switch {
 	case by.AccountID == "" || by.Via != "session" && by.Via != "host":
 		return Setting{}, ErrActor
@@ -42,7 +42,7 @@ func (s Service) change(ctx context.Context, project, reason, def string, by Act
 	if err != nil {
 		return Setting{}, err
 	}
-	want, err := next(cur.Packages)
+	want, err := next(cur.ID, cur.Packages)
 	switch {
 	case err != nil:
 		return Setting{}, err
@@ -51,7 +51,7 @@ func (s Service) change(ctx context.Context, project, reason, def string, by Act
 	case len(want) > 64:
 		return Setting{}, ErrTooMany
 	}
-	rev := storage.ExclusionRevision{Project: project, PrevID: cur.ID, Packages: want, AccountID: by.AccountID, Reason: reason}
+	rev := storage.ExclusionRevision{Project: project, PrevID: cur.ID, Packages: want, AccountID: by.AccountID, Via: by.Via, Reason: reason}
 	if err := s.Writes.Store(ctx, rev); err != nil {
 		return Setting{}, err
 	}

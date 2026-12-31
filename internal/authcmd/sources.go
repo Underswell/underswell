@@ -3,14 +3,15 @@ package authcmd
 import (
 	"context"
 
+	"underswell/internal/did"
+
 	"underswell/internal/pkgsource"
-	"underswell/internal/storage"
 )
 
 // sourceStore is what the sources commands need of the uw_auth store (storage.AuthStore).
 type sourceStore interface {
 	pkgsource.Store
-	AccountByUsername(ctx context.Context, username string) (storage.Account, error)
+	OwnerAccount(ctx context.Context, username string) (string, error)
 }
 
 // sourcesCmd parses, opens the store and runs a sources command on pkgsource.Service, the API's one apply, with
@@ -20,12 +21,21 @@ func sourcesCmd(ctx context.Context, args []string, std IO, open Opener, fail fu
 	if err != nil {
 		return fail(2, "%s: %v%s%s", args[0], err, nl, usage)
 	}
+	switch {
+	case args[0] == "sources-add" && pkgsource.ValidName(f.src.Name):
+		std.line.about(did.Thing{Kind: did.SourceThing, Name: f.src.Name})
+	case args[0] != "sources-add" && runnerID.MatchString(f.id): // a uuid
+		std.line.about(did.Thing{Kind: did.SourceThing, ID: f.id})
+	default:
+		std.line.say(did.Refused) // what was given as the name or the id is not one, and is not written
+	}
 	store, closeStore, err := open(ctx, f.o)
 	if err != nil {
 		return fail(1, "%v", err)
 	}
 	defer closeStore()
 	if err := runSources(ctx, args[0], f, std, store, pkgsource.Dir{Path: f.dir}); err != nil {
+		std.line.failed(err)
 		return fail(1, "%s: %v", args[0], err)
 	}
 	return 0
@@ -41,13 +51,14 @@ func runSources(ctx context.Context, cmd string, f sourceFlags, std IO, store so
 		}
 		return err
 	}
-	a, err := store.AccountByUsername(ctx, f.o.Username)
+	owner, err := store.OwnerAccount(ctx, f.o.Username)
 	if err != nil {
 		return err
 	}
-	by := pkgsource.Actor{AccountID: a.ID, Via: "host"}
+	by := pkgsource.Actor{AccountID: owner, Via: "host"}
 	if f.caFile != "" {
 		if f.src.CA, err = readSmall(f.caFile, 65536, "the CA file"); err != nil {
+			std.line.say(did.Refused) // nothing was written
 			return err
 		}
 	}
@@ -62,6 +73,7 @@ func runSources(ctx context.Context, cmd string, f sourceFlags, std IO, store so
 	default:
 		c := pkgsource.Credential{Kind: f.credential, Username: f.basicUser}
 		if c.Secret, err = readValue(f, std.Stdin); err != nil {
+			std.line.say(did.Refused)
 			return err
 		}
 		defer clear(c.Secret)

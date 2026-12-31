@@ -11,11 +11,14 @@ import (
 
 // P5a: the switch's one flip, shared by the POST route and the console's form.
 
+const switchThere = "the switch is already in that state"
+
 // SwitchRefusal is a flip the switch refused: the status the POST route answers and its fixed
 // text, which may be shown to the person.
 type SwitchRefusal struct {
-	Status int
-	Reason string
+	Status  int
+	Reason  string
+	Already bool // the switch is in the asked state: nothing was left to do
 }
 
 func (e *SwitchRefusal) Error() string { return e.Reason }
@@ -29,14 +32,16 @@ func (h *switchHandler) apply(ctx context.Context, req SwitchRequest, p auth.Pri
 	if err != nil {
 		return nil, err
 	}
-	f, status, reason := checkFlip(req, latest, p)
+	f, status, reason, there := checkFlip(req, latest, p)
 	if status != 0 {
-		return nil, &SwitchRefusal{Status: status, Reason: reason}
+		return nil, &SwitchRefusal{Status: status, Reason: reason, Already: there}
 	}
 	f.Project = h.project.Name
 	switch err := h.writes.Flip(ctx, f); {
 	case errors.Is(err, storage.ErrSwitchMoved):
-		return nil, &SwitchRefusal{Status: http.StatusConflict, Reason: "the switch moved: read it again"}
+		now, readErr := h.reads.SwitchFlips(ctx, h.project.Name, 1)
+		return nil, &SwitchRefusal{Status: http.StatusConflict, Reason: "the switch moved: read it again",
+			Already: readErr == nil && req.State == storage.SwitchState(now, nil)}
 	case errors.Is(err, storage.ErrSwitchRefused):
 		return nil, &SwitchRefusal{Status: http.StatusUnprocessableEntity, Reason: "the switch refused the flip"}
 	case err != nil:

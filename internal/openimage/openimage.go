@@ -344,16 +344,21 @@ func (d Docker) Recover(ctx context.Context, container, project string, agents .
 // Talk adds more to the container's conversation and returns its end: more than a prompt takes, so that whoever
 // makes one sees that something is left out.
 func (d Docker) Talk(ctx context.Context, container, more string) (string, error) {
-	return d.run(ctx, strings.NewReader(more), "exec", "--interactive", "--user=0:0", container, "sh", "-c",
-		"umask 0; cat >>"+talkFile+" && tail -c 32768 "+talkFile)
+	script := "umask 0; cat >>" + talkFile + " && tail -c 32768 " + talkFile
+	if more != "" { // the first who writes an entry says first from where on the file has this form
+		script = "umask 0; " + markScript + " && cat >>" + talkFile + " && tail -c 32768 " + talkFile
+	}
+	return d.run(ctx, strings.NewReader(more), "exec", "--interactive", "--user=0:0", container, "sh", "-c", script)
 }
+
+// Known limit: a job cut between the question's append and the removal of its file may append it again.
 
 // Ask moves the agent's question into the container's conversation, in one step, and returns it, "" when there
 // is none. A question that cannot be read or written there stays where it is.
 func (d Docker) Ask(ctx context.Context, container string) (string, error) {
 	out, err := d.run(ctx, nil, "exec", "--user=0:0", container, "sh", "-c",
-		"if [ -e "+askFile+" ]; then umask 0; q=$(cat "+askFile+") && { [ -z \"$q\" ] || printf 'the agent asks: %s\\n' \"$q\" >>"+talkFile+
-			"; } && rm -f "+askFile+" && printf %s \"$q\"; fi")
+		"if [ -e "+askFile+" ]; then umask 0; q=$(cat "+askFile+") && { [ -z \"$q\" ] || { "+markScript+" && printf '%s\\n' \"$q\" | sed -e '1s/^/"+TheAgentAsks+": /' -e '2,$s/^/  /' >>"+talkFile+
+			"; }; } && rm -f "+askFile+" && printf %s \"$q\"; fi")
 	if err != nil {
 		return "", err
 	}

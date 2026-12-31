@@ -41,6 +41,8 @@ images-trust --host HOST --level untrusted-publisher|insecure-transport [--reaso
   not for the list) and the --pg-* flags.
 mint-agent-token: as mint-pm-token, for an agent token (file 0600, the pm scopes).
 revoke-agent-token: as revoke-pm-token, for an agent token.
+password-link --username NAME --pg-password-file PATH [--pg-*]: prints the key of a link by which that account chooses a
+  password, run by underswell password-link on the host.
 totp-on [--code 6 DIGITS], totp-off: the first-account flags; the password is asked. totp-on prints the
   otpauth URI, then turns TOTP on with --code; totp-off turns it off. Off then on shows the same secret.`
 
@@ -62,10 +64,21 @@ type IO struct {
 	Env            []string
 	Chown          func(f *os.File, owner string) error
 	Exclusions     ExclusionsOpener // the exclusions commands' ports (DefaultExclusions in the real binary)
+	line           *hostLine        // the command's line of "who did what" (host.go)
 }
 
 // Run runs the command and returns its exit code: 0 created, 1 refused or failed, 2 usage.
 func Run(ctx context.Context, args []string, io IO, open Opener) int {
+	io.line = newHostLine(args)
+	code := dispatch(ctx, args, io, io.line.opener(open))
+	if err := io.line.finish(ctx, code); err != nil {
+		fmt.Fprintf(io.Stderr, "uw-auth: the result was not stored in the record of who did what: %v\n", err)
+	}
+	return code
+}
+
+// dispatch is Run without its line.
+func dispatch(ctx context.Context, args []string, io IO, open Opener) int {
 	fail := func(code int, format string, a ...any) int {
 		fmt.Fprintf(io.Stderr, "uw-auth: "+format+"\n", a...)
 		return code
@@ -76,11 +89,14 @@ func Run(ctx context.Context, args []string, io IO, open Opener) int {
 	if name, found := passwordInEnv(io.Env); found {
 		return fail(2, "the environment variable %s looks like a password; a password is never read from the environment. Unset it and type the password at the prompt or pipe it on stdin", name)
 	}
-	if len(args) == 0 || (args[0] != "first-account" && args[0] != "mint-pm-token" && args[0] != "mint-owner-token" && args[0] != "revoke-pm-token" && args[0] != "revoke-owner-token" && args[0] != "mint-agent-token" && args[0] != "revoke-agent-token" && !runnerCommands[args[0]] && !totpCommands[args[0]] && !sourceCommands[args[0]] && !imageCommands[args[0]] && !exclusionCommands[args[0]]) {
+	if len(args) == 0 || (args[0] != "first-account" && args[0] != "mint-pm-token" && args[0] != "mint-owner-token" && args[0] != "revoke-pm-token" && args[0] != "revoke-owner-token" && args[0] != "mint-agent-token" && args[0] != "revoke-agent-token" && !runnerCommands[args[0]] && !totpCommands[args[0]] && !sourceCommands[args[0]] && !imageCommands[args[0]] && !exclusionCommands[args[0]] && args[0] != "password-link") {
 		return fail(2, "%s", usage)
 	}
 	if passwordInArgv(args[1:]) {
 		return fail(2, "a password is never given in argv; type it at the prompt or pipe it on stdin")
+	}
+	if args[0] == "password-link" {
+		return linkCmd(ctx, args[1:], io, open, fail)
 	}
 	if totpCommands[args[0]] {
 		return totpCmd(ctx, args, io, open, fail)
@@ -144,12 +160,16 @@ func Run(ctx context.Context, args []string, io IO, open Opener) int {
 		create = svc.CreateFirstAccount
 	}
 	e, err := create(ctx, o.Username, password)
+	if err != nil {
+		io.line.failed(err)
+	}
 	if errors.Is(err, storage.ErrFirstAccountExists) {
 		return fail(1, "the first account already exists; this command creates only the first one")
 	}
 	if err != nil {
 		return fail(1, "%v", err)
 	}
+	io.line.aboutAccount(e.AccountID)
 	if e.URI == "" {
 		fmt.Fprintln(io.Stdout, "The first account "+e.Username+" was created without TOTP: it signs in with its password alone. uw-auth totp-on turns TOTP on.")
 		return 0

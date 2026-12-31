@@ -90,7 +90,7 @@ func Discover(ctx context.Context, c Config, image string) (Result, error) {
 	defer cancel()
 	r := Result{Image: image, Cut: !c.RealServices}
 	if c.Words != "" {
-		r.unsaid = "the user: " + c.Words + "\n"
+		r.unsaid = c.Words + "\n" // entries of the conversation already (openimage.Join)
 	}
 	if c.Say == nil {
 		c.Say = func(string, string) {}
@@ -139,7 +139,7 @@ func Discover(ctx context.Context, c Config, image string) (Result, error) {
 			return r, fmt.Errorf("repeating the project: %w", err)
 		}
 		if got.Image == r.Image { // no image has the repeat's words yet
-			r.unsaid = "Underswell's repeat: " + got.Report + "\n"
+			r.unsaid = openimage.TalkEntry(openimage.UnderswellsRepeat, got.Report)
 		}
 		r.Passed, r.Report, r.Image = got.OK, got.Report, got.Image
 		r.Older, r.Unproved = got.Older, got.Unproved
@@ -236,6 +236,10 @@ func (c Config) pass(ctx, work context.Context, r *Result, n Network, prompt str
 		return fmt.Errorf("keeping what was said: %w", err)
 	}
 	r.unsaid = ""
+	// The line of the form is the file's, not part of what was said: it is gone before the prompt is measured.
+	if _, rest, ok := strings.Cut("\n"+talk, "\n"+openimage.FormMark+"\n"); ok {
+		talk = talk[:len(talk)-len(rest)-min(len(talk)-len(rest), len(openimage.FormMark)+1)] + rest
+	}
 	prompt = instruction + c.Machine + prompt
 	if talk != "" {
 		prompt += said(talk, c.Words, promptMax-len(prompt))
@@ -247,7 +251,7 @@ func (c Config) pass(ctx, work context.Context, r *Result, n Network, prompt str
 	more := ""
 	if w := c.words(); w != "" {
 		c.Say("the agent: "+w, r.Image)
-		more = "the agent: " + w + "\n"
+		more = openimage.TalkEntry(openimage.TheAgent, w)
 	}
 	if _, err := c.Box.Talk(after, c.Container, more); err != nil {
 		return keep(fmt.Errorf("keeping what was said: %w", err))
@@ -288,8 +292,15 @@ func said(talk, words string, room int) string {
 	}
 	head = "Said so far, the newest last (only the newest lines; all of it is in /uw/talk.md):\n"
 	kept := newestLines(talk, room-len(head))
-	now := "the user: " + words + "\n"
-	if words == "" || strings.Contains("\n"+kept, "\n"+now) {
+	// What the user says now is his entries: a notice of Underswell among them stays in the conversation only.
+	var his []string
+	for _, line := range strings.Split(words, "\n") {
+		if !strings.HasPrefix(line, openimage.UnderswellsNotice+":") {
+			his = append(his, line)
+		}
+	}
+	now := strings.Join(his, "\n") + "\n"
+	if now == "\n" || strings.Contains("\n"+kept, "\n"+words+"\n") || strings.Contains("\n"+kept, "\n"+now) {
 		return head + kept
 	}
 	now = "What the user says now:\n" + now

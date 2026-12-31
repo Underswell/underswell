@@ -13,8 +13,8 @@ import (
 // read back through the settled port.
 
 var (
-	// ErrSwitchMoved: the flip does not replace the project's latest flip, or the account is not the
-	// owner's; nothing was stored.
+	// ErrSwitchMoved: the flip does not replace the project's latest flip, or the account is not a
+	// live one; nothing was stored.
 	ErrSwitchMoved = errors.New("the switch moved: the flip does not replace its latest flip")
 	// ErrSwitchRefused: the flip breaks a check of the table; nothing was stored.
 	ErrSwitchRefused = errors.New("switch flip refused")

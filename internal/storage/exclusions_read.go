@@ -16,13 +16,15 @@ type StoredExclusions struct {
 	Packages []string
 	Reason   string
 	StoredAt time.Time
+	// Who stored the revision and by which way; a way of "" is a revision of before migration 035.
+	AccountID, Via string
 }
 
 // CurrentExclusions reads project_exclusions_current (migration 022) as uw_reader; none stored is ID 0, no error.
 func (r *SettledReader) CurrentExclusions(ctx context.Context, project string) (StoredExclusions, error) {
 	var s StoredExclusions
-	err := r.pool.QueryRow(ctx, "SELECT id, packages, reason, stored_at FROM project_exclusions_current WHERE project = $1", project).
-		Scan(&s.ID, &s.Packages, &s.Reason, &s.StoredAt)
+	err := r.pool.QueryRow(ctx, "SELECT id, packages, reason, stored_at, account_id::text, coalesce(via, '') FROM project_exclusions_current WHERE project = $1", project).
+		Scan(&s.ID, &s.Packages, &s.Reason, &s.StoredAt, &s.AccountID, &s.Via)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return StoredExclusions{}, nil
 	}

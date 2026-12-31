@@ -82,11 +82,18 @@ type LandWrite struct {
 
 // Land runs the explicit land request of one decision and returns its terminal result.
 func (e *Engine) Land(ctx context.Context, decisionID, accountID string) (storage.LandingResult, error) {
-	return e.land(ctx, decisionID, accountID, nil)
+	return e.land(ctx, decisionID, accountID, nil, nil)
 }
 
-// land is both forms; bosun is nil for a person.
-func (e *Engine) land(ctx context.Context, decisionID, accountID string, bosun *BosunPorts) (storage.LandingResult, error) {
+// LandAsked is Land, and says as well whether the result was stored before this request, which then wrote nothing.
+func (e *Engine) LandAsked(ctx context.Context, decisionID, accountID string) (storage.LandingResult, bool, error) {
+	again := false
+	r, err := e.land(ctx, decisionID, accountID, nil, &again)
+	return r, again, err
+}
+
+// land is every form; bosun is nil for a person, and again, when given, is set on a result stored before.
+func (e *Engine) land(ctx context.Context, decisionID, accountID string, bosun *BosunPorts, again *bool) (storage.LandingResult, error) {
 	if e.cfg.Targets == nil || e.cfg.LandingReads == nil || e.cfg.Lander == nil || e.cfg.LandingResults == nil {
 		return storage.LandingResult{}, fmt.Errorf("engine: %w", ErrLandingNotConfigured)
 	}
@@ -108,6 +115,9 @@ func (e *Engine) land(ctx context.Context, decisionID, accountID string, bosun *
 	if stored != nil {
 		e.logRequester(*stored, accountID)
 		e.destroyLandingIfThere(ctx, d.AttemptID, *stored)
+		if again != nil {
+			*again = true
+		}
 		return *stored, nil // a terminal result: no Git write
 	}
 	commit, err := e.cfg.Targets.ReadTarget(ctx, d.Repository, d.Ref, d.ExpectedOld)
@@ -135,6 +145,11 @@ func (e *Engine) land(ctx context.Context, decisionID, accountID string, bosun *
 		r, _ = e.landAt(ctx, d, commit, bosun) // at the approved commit nothing is written
 	}
 	r.RequestedBy = accountID // the result keeps who asked (migration 018)
+	// Bosun's requests carry the first account's id: only the engine knows that it was him (design users v3, 4C).
+	r.RequestedAs = storage.LandingByPerson
+	if bosun != nil {
+		r.RequestedAs = storage.LandingByBosun
+	}
 	if err := e.cfg.LandingResults.Write(ctx, r); err != nil {
 		return storage.LandingResult{}, unresolved("settle the result", err)
 	}

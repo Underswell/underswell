@@ -42,7 +42,7 @@ func (s Service) List(ctx context.Context) ([]Stored, error) { return s.Store.Pa
 // Add checks and stores a new source.
 func (s Service) Add(ctx context.Context, src Source, by Actor) (Stored, error) {
 	if err := errors.Join(checkActor(by), src.Check()); err != nil {
-		return Stored{}, err
+		return Stored{}, invalid{err}
 	}
 	return s.Store.AddSource(ctx, src, by)
 }
@@ -51,7 +51,7 @@ func (s Service) Add(ctx context.Context, src Source, by Actor) (Stored, error) 
 // definition that moves the destination clears the credential in the same database change.
 func (s Service) Set(ctx context.Context, id string, revision int64, src Source, by Actor) (Stored, error) {
 	if err := errors.Join(checkActor(by), checkID(id), src.Check()); err != nil {
-		return Stored{}, err
+		return Stored{}, invalid{err}
 	}
 	return s.locked(ctx, id, func() (Stored, error) { return s.set(ctx, id, revision, src, by) })
 }

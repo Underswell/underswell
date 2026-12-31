@@ -60,14 +60,15 @@ type runs interface {
 
 // Config is the composition of the web side. Every field is required.
 type Config struct {
-	Engine         Submitter
-	Auth           *auth.Service
-	Reads          *storage.ReaderDB   // connected as uw_reader
-	Decisions      *storage.DecisionDB // connected as uw_ledger: the one decision write port
-	Project        Project
-	AllowedHosts   []string
-	AllowedOrigins []string
-	Log            *slog.Logger
+	Engine                       Submitter
+	Auth                         *auth.Service
+	Acts                         authweb.Acts        // who did what, on the pool of uw_auth
+	Mail                         authweb.Mail        // how mail is sent; without it the mail routes say there is none
+	Reads                        *storage.ReaderDB   // connected as uw_reader
+	Decisions                    *storage.DecisionDB // connected as uw_ledger: the one decision write port
+	Project                      Project
+	AllowedHosts, AllowedOrigins []string
+	Log                          *slog.Logger
 	// RunContext is the context background runs live in: the process's, not a request's.
 	RunContext context.Context
 	// Wake is the Planner sequencer's wake after a stored flip to on.
@@ -132,7 +133,7 @@ func newHandler(c Config, extra []authweb.Route) (http.Handler, error) {
 		return nil, err
 	}
 	routes = c.Facts.Bosun.mount(append(append(routes, withApp(pages)...), extra...), runs, c.Project, c.Log)
-	return authweb.NewHandler(authweb.Config{Service: c.Auth, AllowedHosts: c.AllowedHosts, AllowedOrigins: c.AllowedOrigins, Log: c.Log, Routes: routes, SignInPage: console.SignInPath})
+	return authweb.NewHandler(authweb.Config{Service: c.Auth, Mail: c.Mail, AllowedHosts: c.AllowedHosts, AllowedOrigins: c.AllowedOrigins, Log: c.Log, Routes: routes, SignInPage: console.SignInPath, Acts: c.Acts, Project: c.Project.Name})
 }
 
 func isNilPointer(v any) bool {

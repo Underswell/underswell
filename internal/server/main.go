@@ -13,6 +13,7 @@ import (
 	"underswell/internal/auth"
 	"underswell/internal/authweb"
 	"underswell/internal/engine"
+	"underswell/internal/newer"
 	"underswell/internal/openimage"
 	"underswell/internal/product"
 	"underswell/internal/sandbox"
@@ -171,14 +172,19 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 	}
 	madeBosun.Store(companion)
 	webui.Use(consoleBundle(o, log)) // before serving
+	newer.Start(runs, log)
 	addr := ln.Addr().String()
 	srcCheck := sourceChecker(o, storage.NewAuthStore(pools[storage.RoleAuth]), sourceSecretsDir)
+	desk, err := newMail(storage.NewAuthStore(pools[storage.RoleAuth]), auth.FileKey(o.TOTPKeyFile), "http://"+addr, log)
+	if err != nil {
+		return err
+	}
 	h, err := newServed(storage.NewAuthStore(pools[storage.RoleAuth]), sourceSecretsDir, Config{
-		Engine: eng, Auth: svc, Reads: reads, Decisions: decisionDB,
+		Engine: eng, Auth: svc, Mail: desk, Acts: actsOf(pools[storage.RoleAuth]), Reads: reads, Decisions: decisionDB,
 		Project:      Project{Name: o.ProjectName, Dir: o.ProjectDir, BaseCommit: o.ProjectBaseCommit, Volume: o.ProjectVolume, Ref: o.ProjectRef},
 		AllowedHosts: []string{addr}, AllowedOrigins: []string{"http://" + addr}, Log: log, RunContext: runs, Wake: seq.Wake,
 		Keys: ps.AssignmentKeys(), Runtimes: o.RuntimeNames(), Model: o.Model,
-		Facts: ConsoleFacts{Products: ps, SandboxImage: o.SandboxImage, Slots: o.Slots, Dynamic: dynamic, Scratch: scratch, OpenProjects: projects, Machines: consoleMachines(o, log), LookedAt: companion.lookedAt, Bosun: companion},
+		Facts: ConsoleFacts{Products: ps, SandboxImage: o.SandboxImage, Slots: o.Slots, Dynamic: dynamic, Scratch: scratch, OpenProjects: projects, Machines: consoleMachines(o, log), LookedAt: companion.lookedAt, ListensTo: storage.NewAuthStore(pools[storage.RoleAuth]).FirstAccountName, Bosun: companion},
 	}, vessel, contacts, srcCheck)
 	if err != nil {
 		return err
@@ -194,7 +200,12 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 	if err != nil {
 		return err
 	}
-	return serveThen(func() error { return serve(ctx, ln, h, log) }, stopLooking, waitVessel)
+	stopMail := runMail(ctx, desk)
+	return serveThen(func() error {
+		err := serve(ctx, ln, h, log)
+		stopMail() // the pools are open still: every mail that waits is written
+		return err
+	}, stopLooking, waitVessel)
 }
 
 // bosunContext is the context in which Bosun starts work: it ends with the runs, and also as soon as the server is

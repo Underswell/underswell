@@ -9,7 +9,7 @@ import (
 )
 
 // The sandbox settings. The GET reads the current revision and the engine's last measure, writes nothing and starts no
-// container; the POST (sandbox_settings_apply.go) stores a revision for the first account's browser session only,
+// container; the POST (sandbox_settings_apply.go) stores a revision for a signed-in person's browser session only,
 // checked before anything is read.
 
 // SandboxSettingsPath is the sandbox settings' route.

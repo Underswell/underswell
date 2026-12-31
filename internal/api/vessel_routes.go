@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"underswell/internal/authweb"
+	"underswell/internal/did"
 	"underswell/internal/storage"
 	"underswell/internal/vessel/wire"
 )
@@ -35,9 +36,9 @@ func VesselRoutesOver(jobs VesselJobs, reads *storage.ReaderDB, contacts VesselC
 // reads too.
 func vesselRoutes(v *vesselHandler) []authweb.Route {
 	return []authweb.Route{
-		{Method: http.MethodPost, Path: "/api/vessel/jobs", Auth: authweb.SessionOrBearer, Handle: v.create, BodyLimit: VesselJobBodyLimit},
-		{Method: http.MethodPost, Path: "/api/vessel/executions/{id}/cancel", Auth: authweb.SessionOrBearer, Handle: v.cancel},
-		{Method: http.MethodPost, Path: "/api/vessel/executions/{id}/abandon", Auth: authweb.SessionOrBearer, Handle: v.abandon},
+		{Method: http.MethodPost, Path: "/api/vessel/jobs", Auth: authweb.SessionOrBearer, Act: did.VesselJobMade, Handle: v.create, BodyLimit: VesselJobBodyLimit},
+		{Method: http.MethodPost, Path: "/api/vessel/executions/{id}/cancel", Auth: authweb.SessionOrBearer, Act: did.VesselJobCancelled, Handle: v.cancel},
+		{Method: http.MethodPost, Path: "/api/vessel/executions/{id}/abandon", Auth: authweb.SessionOrBearer, Act: did.VesselJobAbandoned, Handle: v.abandon},
 		{Method: http.MethodGet, Path: "/api/vessel/runners", Auth: authweb.SessionOrAnyBearer, Handle: v.runners},
 		{Method: http.MethodGet, Path: "/api/vessel/runners/{id}", Auth: authweb.SessionOrAnyBearer, Handle: v.runner},
 		{Method: http.MethodGet, Path: "/api/vessel/executions", Auth: authweb.SessionOrAnyBearer, Handle: v.executions},

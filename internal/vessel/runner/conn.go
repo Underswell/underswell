@@ -22,15 +22,21 @@ func (c Config) connDir() string { return filepath.Join(c.StateDir(), "connectio
 
 // LoadConn reads the connection file; an absent file is the zero Conn.
 func (c Config) LoadConn() (Conn, error) {
+	_, k, err := c.readConn()
+	return k, err
+}
+
+// readConn is LoadConn that also gives the bytes it read (none for an absent file).
+func (c Config) readConn() ([]byte, Conn, error) {
 	b, err := os.ReadFile(filepath.Join(c.connDir(), "config.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return Conn{}, nil
+		return nil, Conn{}, nil
 	}
 	if err != nil {
-		return Conn{}, err
+		return nil, Conn{}, err
 	}
 	var k Conn
-	return k, wire.Decode(b, &k)
+	return b, k, wire.Decode(b, &k)
 }
 
 // SaveConn writes the connection file atomically.
