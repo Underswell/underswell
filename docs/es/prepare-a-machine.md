@@ -2,22 +2,41 @@
 
 [English](../en/prepare-a-machine.md)
 
-Underswell puede ejecutar los comandos de un proyecto en otra computadora: Linux, Mac o Windows, en su red o en la nube. Entra por SSH, con una clave que sale del servidor donde funciona Underswell. Son cinco pasos, y cada uno dice qué debe ver y qué hacer si no lo ve.
+Use esta guía si tiene Underswell en una computadora y quiere ejecutar los comandos del proyecto en otra.
+La segunda puede usar Linux, macOS o Windows y estar en su red o en la nube. Underswell se conecta por SSH
+con una clave que se guarda en el servidor.
 
-En todos los bloques cambie cuatro ejemplos por sus datos:
+> **Antes de empezar**, compruebe a qué servidores externos tiene acceso la otra computadora. Los comandos
+> del proyecto tendrán el mismo acceso. En los proyectos remotos, Underswell no compara las pruebas con
+> el commit anterior.
 
-- maria@192.168.1.20: el usuario de la otra computadora, una @ y su dirección. Donde el texto dice maria o "ese usuario", es el usuario que usted escribió antes de la @.
-- /home/underswell/.ssh/machines: la ruta completa del archivo de la clave en este servidor. La primera línea del paso 1 solo tiene su carpeta, /home/underswell/.ssh: cámbiela también.
-- office: el nombre que le da a la máquina.
-- KEY-OF-STEP-1 y la línea que lo contiene: la línea que muestra el paso 1; KEY-OF-STEP-1 solo es su segunda palabra, la larga.
+## ¿En qué computadora hago cada paso?
 
-Use valores sin espacios y sin comillas. Los mensajes de los bloques están en inglés.
+| Pasos | Dónde |
+|---|---|
+| 1 | En la máquina que ejecuta Underswell. En esta guía la llamamos «este servidor». |
+| 2 y 3 | En la otra computadora. Siga solo la sección de [Linux](#linux), [Mac](#mac) o [Windows](#windows). El paso 2 requiere permisos de administrador. |
+| 4 y 5 | De vuelta en el servidor de Underswell. |
 
-"Este servidor" es donde funciona Underswell: los pasos 1, 4 y 5 se hacen allí. Los pasos 2 y 3 se hacen en la otra computadora: siga solo la sección de su sistema y vaya después al paso 4. El paso 2 necesita un administrador de esa computadora.
+En cada paso verá qué resultado esperar y qué hacer si algo falla. En todos los bloques, sustituya estos
+cuatro ejemplos por sus propios datos.
+
+| Ejemplo | Qué debe usar |
+|---|---|
+| `maria@192.168.1.20` | El usuario y la dirección de la otra computadora. «maria» o «ese usuario» se refieren al nombre que va antes de la `@`. |
+| `/home/underswell/.ssh/machines` | La ruta completa de la clave en este servidor. Cambie también la carpeta `/home/underswell/.ssh` en la primera línea del paso 1. |
+| `office` | El nombre que elija para la máquina. |
+| `KEY-OF-STEP-1` | Si reemplaza la línea entera, use la línea completa que muestra el paso 1. Para sustituir solo este texto, use la segunda palabra, la más larga. |
+
+Elija valores sin espacios ni comillas. Los mensajes de los bloques están en inglés.
+
+### Si SSH usa otro puerto
 
 Los bloques del paso 2 activan SSH y abren el paso solo en el puerto 22, el habitual, y el bloque de Mac lee allí la huella. Si esa computadora ya responde en otro puerto, por ejemplo 2222, salte el paso 2: en la regla de la nube abra 2222 en vez de 22, escriba -p 2222 'maria@192.168.1.20' en el paso 4 y maria@192.168.1.20:2222 en el paso 5. La huella es entonces la que muestra, en esa computadora: ssh-keyscan -p 2222 localhost | ssh-keygen -lf -
 
-Probado hasta ahora: los bloques de Linux en un Ubuntu 24.04 nuevo y los de Mac que no piden administrador en una Mac. Los de Fedora, Windows y los de administrador se escribieron a partir de las páginas de cada fabricante y todavía no se han probado.
+### Qué hemos probado
+
+Probamos los bloques de Linux en un Ubuntu 24.04 nuevo y los de Mac que no piden administrador en una Mac. Los de Fedora, Windows y los de administrador se escribieron a partir de las páginas de cada fabricante y todavía no se han probado.
 
 ## Paso 1, para todos los sistemas: crear una clave en este servidor
 

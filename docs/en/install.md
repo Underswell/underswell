@@ -2,7 +2,10 @@
 
 [Español](../es/install.md)
 
-On Windows use [Underswell on Windows](windows.md) instead, and on a Mac [Underswell on a Mac](mac.md).
+You'll install Underswell, create your account and connect an AI provider. Once you've added a project,
+you can [ask for your first change](writing-a-task.md) in the browser.
+
+Using [Windows](windows.md) or a [Mac](mac.md)? Follow the installer guide for your system instead.
 
 ## Before you start
 
@@ -43,23 +46,22 @@ and keeps your data.
 
 ## 3. Your account
 
-With no project added yet, `underswell up` also starts the console's page, and its last line is an address. Open it
-and choose your password, of at least 12 characters. The user name is `underswell`. The address works once, for one
-hour; run `underswell up` again for a new one. The page then shows what is left: connect a provider and add your
-project.
+If you haven't added a project yet, look at the last line of `underswell up`. Open that address in your
+browser and choose a password of at least 12 characters. Your username is `underswell`. The page walks
+you through the remaining steps of connecting a provider and adding a project.
 
-If you prefer the terminal: `underswell enroll`, and type a new password twice.
+- **Link expired?** It works once and expires after an hour. Run `underswell up` again to get a new one.
+- **Prefer the terminal?** Run `underswell enroll` and enter your new password twice.
+- **Already have an account?** Keep your existing username and password. Leave the TOTP field blank at sign-in.
 
-An account that you already have stays, with its user name. Leave the TOTP code empty when you sign in. A console
-session lasts 24 hours without activity and 7 days at most. Use **Sign out** to end it.
-
-To let other people in, each with their own account, see [More people](people.md).
+Sessions expire after 24 hours of inactivity or 7 days in total. To end yours sooner, choose **Sign out**.
+Other people can [join with their own accounts](people.md).
 
 ## 4. The web console
 
-The console comes with the installation: the install line places it, and `underswell upgrade` takes the new one
-along. It has its own licence. It opens at `http://127.0.0.1:7421/app/` from `underswell up`
-on, also before you add a project. `underswell console` alone says which console is in use.
+Once you run `underswell up`, you can open `http://127.0.0.1:7421/app/` even before adding a project.
+The installer includes the console, which has its own licence. Running `underswell upgrade` also updates
+the bundled console. Run `underswell console` without arguments to see which console you're using.
 
 A release that brings no console has a simple one in English at `http://127.0.0.1:7421/console/sign-in`. These
 guides show the web console.
@@ -73,11 +75,13 @@ upgrade.
 
 ## 5. Your provider
 
+Choose **one** of these commands. Use `codex` for ChatGPT.
+
     underswell login claude
     underswell login codex
     underswell login opencode
 
-One is enough. The first time, the provider's own command line is downloaded and checked (some minutes). Then
+The first time, the provider's own command line is downloaded and checked (some minutes). Then
 its own sign-in runs: it shows an address that you open in your browser. The session stays in a Docker volume on
 your machine; Underswell never sees your password.
 
@@ -129,20 +133,23 @@ A change you approve and land is brought to your folder by itself, by fast-forwa
 
 ## Upgrade and go back
 
-Run the install line of the newer release, then:
+Run the newer release's install command first. Replace `VERSION` with the version you want.
+Run the check first and review the result before you upgrade.
 
     underswell upgrade --check VERSION
     underswell upgrade VERSION
 
-The check changes nothing but what it downloads and builds. The upgrade stops the application (a running task
-gets up to 540 seconds), makes a backup, changes the database, switches the command and starts again. If it
-stops, it says what to do; `underswell upgrade` alone goes on where it stopped.
+The check only downloads and builds what it needs. The upgrade gives a running task up to 540 seconds
+to finish, stops the application, makes a backup, updates the database, switches the command to the new
+version and starts the application again. If the upgrade stops, follow the instructions on screen.
+Run `underswell upgrade` without a version to resume.
+
+To return to the previous release, run the following command.
 
     underswell rollback
 
-goes back to the release before the last upgrade. It refuses after the newer release has landed a commit;
-`rollback --after-landing` goes on anyway and the database forgets that landing (the commit stays in your
-repository).
+**If you've landed a commit since upgrading**, the rollback stops. With `rollback --after-landing`, the
+rollback proceeds and the database loses the record of that Land. The commit stays in your repository.
 
 ## When something stops
 
@@ -159,8 +166,9 @@ repository).
 
 ## Clean start: remove it
 
-This removes the installation and its data: the database, Underswell's copy of your project and the provider
-sessions. Your own folder is not touched.
+> **This deletes the installation and its data.** Your own project folder stays intact.
+
+The removal includes the database, Underswell's copy of your project and your provider sessions.
 
 Put your project's name in place of NAME and paste the whole block, parentheses included. It first lists what it is
 about to remove, and goes on only when you type yes. It stops at the first command that fails.

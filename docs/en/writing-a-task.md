@@ -2,12 +2,15 @@
 
 [Español](../es/writing-a-task.md)
 
-This page is about a project added with `underswell project add --open`.
+Start with an example you can check. “A cart worth 100 should cost 90 with a 10% discount.
+The total without a discount should stay the same.” The agent now has a specific change to make and a
+case to preserve.
 
 ## Before the first task
 
-The project must be registered: the command prints a line that begins with `registered:`. If the agent saved
-changes in your folder, or you made commits yourself, run `underswell project sync`.
+This guide assumes you added your project with `underswell project add --open`. Look for a line starting
+with `registered:` to confirm it worked. If the agent saved changes in your folder or you made your own
+commits, run `underswell project sync` before creating the task.
 
 ## Create it
 
@@ -20,32 +23,37 @@ changes in your folder, or you made commits yourself, run `underswell project sy
 
 ## A request that works
 
-- Ask for one thing. Split large work into several tasks, one after the other.
-- Say what should happen, with an example: "A cart of 100 with a 10 percent code costs 90."
-- Say what must not change.
-- Name the files to read first, if you know them.
-- Write everything the agent needs. It does not know what you have in mind.
+Ask for one change at a time. Include the inputs, the expected result and what should stay the same.
+If you know which files the agent should read first, name them. Split larger requests into separate tasks
+and include the context each task needs.
 
 ## The test's name
 
-The console asks for two things: the path of the test file and the name of the test.
+Choose a new test that doesn't pass yet. It can go in a new file or an existing one. For the cart example,
+the two fields might look like this.
 
-- The path starts at the top folder of the project.
-- The name is that of one test, as your test tool shows it.
-- It is a test that does not pass yet: a new one. It may go in a new file or in a file you already have.
+| Field | Example |
+|---|---|
+| Path from the project root | `tests/test_cart.py` |
+| Test name as your test runner displays it | `test_total_with_discount` |
 
-In the simple console the two go in one line, in the field **Product input**:
+In the simple console, put both values on one line in **Product input**.
 
     {"version":1,"language":"open","required_test":"tests/test_cart.py::test_total_with_discount"}
 
 ## What happens
 
-The task has three steps. The first writes the test; only that file may change, and new files may be added. It
-must fail. The second makes it pass. The third tidies the code. Underswell runs the tests itself and then runs
-them a second time. When the task says **Needs review**, press **Review candidate** and read the whole change. Then
-**Continue to decision**, approve or reject it, and press **Request Land**. The reason is optional.
+1. **Red.** The agent writes the test, which must fail. Of the existing files, only the named test file may
+   change at this stage. The agent can also add new files.
+2. **Green.** The agent makes the test pass.
+3. **Refactor.** The agent tidies up the code.
 
-The second and third steps may change other test files. **Evidence** names them; read those changes with care.
+Underswell runs the tests twice. When you see **Needs review**, select **Review candidate** and read the
+entire change. **Check the other test files listed under Evidence.** The second and third stages can change
+them too.
+
+Select **Continue to decision** to approve or reject the change. Giving a reason is optional. If you approve,
+select **Request Land**.
 
 ## Refusals and what to do
 

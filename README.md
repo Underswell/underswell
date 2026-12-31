@@ -4,46 +4,60 @@
 
 [Español](README.es.md) · [www.underswell.ai](https://www.underswell.ai)
 
-Starting something new, or working on a project you already have? Say what you want in your own words.
-Underswell puts AI agents to work on it, on your own computer. It runs the tests itself and shows you
-what changed and what proves it. You have the last word.
+Underswell is a self-hosted tool for building software with AI agents. Start with an empty folder or a project
+you already have. Describe a change in your own words, then open your browser to see the code, the tests
+and the results. You decide what goes into your project.
 
-**Underswell builds Underswell.** Its own changes go through the same tasks, tests and review that yours will.
+[Try the Python example](docs/en/first-steps-python.md#start-here-six-steps) · [Install Underswell](#install) · [Invite a teammate](docs/en/people.md)
+
+## Why the test comes first
+
+Say you ask an agent to add a discount to your shop. Two items cost 60 and 40. With 10% off, you expect
+to pay 90. The agent says the tests pass. **Would those tests have caught the missing discount?**
+
+That's the question behind test-driven development (TDD) in Underswell. You can see the test fail on the
+original code and pass after the change. Underswell runs the tests itself, so you can check the evidence
+alongside the code.
+
+**Underswell builds Underswell.** We put our own changes through the same tasks, tests and review.
 
 ## One task, from words to commit
 
-1. You add your project's folder. An agent works out how to run it, and Underswell repeats those steps in a new
-   container to check them.
-2. You write what you want, in plain words, and you name the test that must show it works.
-3. One step writes that test. It must fail on your project as it is.
-4. The next steps make it pass and tidy the code. Underswell runs the tests itself, each time twice.
-   Tests that worked before and now fail stop the change.
-5. You read the whole change in your browser. You approve it or reject it.
-6. You press **Land**. The approved commit goes into your project.
+1. **Add your project folder.** An agent works out how to run your project. Underswell repeats the steps in a
+   fresh container to check that they work.
+2. **Describe the change.** Give an example like the discount above and name the test that should demonstrate it.
+3. **Red.** An agent writes the test. It must fail on the original code.
+4. **Green and refactor.** The agents make the test pass, then tidy up the code. At each stage Underswell runs
+   the tests twice. If a test that used to pass now fails, the change stops there.
+5. **Review.** Read the full change in your browser, including any changes to tests. Approve it or reject it.
+6. **Land.** Press **Land** to bring the approved commit into your project.
 
-A passed check means that those checks passed. It does not mean that the change has no defects. Read it.
+Passing tests tell you which cases worked. For example, a total of 90 tells you little about a cart with
+no discount. Before you approve, check that the tests cover the cases you care about.
 
 ## Meet Bosun
 
 **You sleep. Bosun keeps the work moving.**
 
-Tell Bosun what you want, in your own words. It turns that into small tasks, starts one after the other, lands what
-is proved and can be undone, and asks you only about what is yours to decide. You change how it works by talking
-with it, not by filling in forms.
+Give Bosun a list of changes in the web console. It breaks the work into small tasks and takes them one at
+a time. By default, it lands changes that pass the checks and can be undone. It asks you about decisions
+that need your judgment. Prefer to review every change? Tell it, “Ask me before landing anything.”
 
 [Meet Bosun](docs/en/bosun.md) · [First steps with Bosun](docs/en/first-steps-bosun.md)
 
-Bosun is free and comes in the official images. Its code is not in this repository; what you build from here runs
-without it.
+Bosun is free and included in the official images. Its source code is private. If you build Underswell from
+this repository, it runs without Bosun.
 
 ## What you need
 
-- A computer with Linux on x86_64, or Windows 10 (22H2) or Windows 11 with WSL2, or a Mac with an Apple chip
-  (macOS 13 or newer).
-- Docker. On Linux, Docker in rootless mode (the Windows and Mac installers set it up).
-- Git.
-- 10 GiB of free disk space, or more for large projects.
-- Your own account at Claude or ChatGPT, or an OpenCode key. You pay your provider for what the agents use.
+- [Linux on x86_64](docs/en/install.md), [Windows 10 (22H2) or 11 with WSL2](docs/en/windows.md), or a
+  [Mac with Apple silicon](docs/en/mac.md) running macOS 13 or later.
+- Docker and Git. Use rootless Docker on Linux. The Windows and Mac installers set up Docker for you.
+- At least 10 GiB of free disk space on Linux. The Windows and Mac guides call for 20 GB. Allow more for large projects.
+- A Claude or ChatGPT account, or an OpenCode key. You pay your provider for the agents' usage.
+
+> **Before you add a project**, check its files for credentials. Underswell runs on your machine, but your
+> connected AI provider receives your code. See [Open mode](#open-mode) for details.
 
 ## Install
 
@@ -59,37 +73,44 @@ On a Mac, in Terminal:
 
     curl -fsSL https://github.com/Underswell/underswell/releases/latest/download/install-mac.sh | sh
 
-**First time?** Follow [these six steps](docs/en/first-steps-python.md#start-here-six-steps), from nothing to your first task
-with an example project.
+**First time?** [Try a small Python project in six steps](docs/en/first-steps-python.md#start-here-six-steps).
+You'll see the discount example from the first failing test through to the commit in your folder.
 
-If you have a project (on a Mac, in a new window of Terminal, with the project inside your home folder):
+**Already have a project?** Replace the example name and path below with your own. On a Mac, open a new
+Terminal window and use a project inside your home folder.
 
     underswell up
     underswell login claude
     underswell project add --open my-project /path/to/my-project
 
-`underswell up` prints an address: open it and choose your password (in the terminal: `underswell enroll`).
-`login codex` connects ChatGPT instead, and `login opencode` connects OpenCode with your key. The web console comes
-with the installation, at `http://127.0.0.1:7421/app/`.
+`underswell up` prints a setup address. Open it to choose your password, or run `underswell enroll` in the
+terminal. To use a different provider, replace the Claude login command with `underswell login codex` for
+ChatGPT or `underswell login opencode` for OpenCode.
+
+Open the web console at `http://127.0.0.1:7421/app/`.
 
 ## Open mode
 
-`project add --open` takes your folder as it is. You do not choose a language or write configuration.
-Know this before you use it:
+With `project add --open`, you can use your existing folder without choosing a language or writing a
+configuration file. If the agent can't get the project running, it explains what failed or asks for help.
 
-- Your code is sent to the provider you connected.
-- The keys and passwords that are in your project's files are used.
-- The outside servers that your project's settings name are cut off from its containers. With
-  `--real-services` they are reached, and what an agent does there is real.
-- If the folder has no Git repository, Underswell makes one with a first commit.
-- When an agent's work passes, Underswell can commit it in your repository, on the branch you added.
-- The agent may not manage to run every project. It tells you what did not work, or asks you.
+- **Code and credentials.** The provider you connect receives your code. The project uses any keys and
+  passwords in its files.
+- **External services.** By default, project containers can't reach the external servers named in your
+  configuration. With `--real-services`, agents can reach those servers and make real changes there.
+- **Git history.** If the folder has no Git repository, Underswell creates one and makes the first commit.
+  Once a change passes its checks, Underswell can commit it on the branch you added.
+
+## Working with other people
+
+Each person gets their own account. Everyone can invite or remove people, change settings and approve work.
+Only the first account can write to Bosun. Read [how to invite someone and review activity](docs/en/people.md)
+before sharing your installation.
 
 ## What it does not do yet
 
-- It does not run natively on Windows or macOS. Windows works through WSL2, and on a Mac it runs in a Linux of
-  its own. The Mac is new and has been tried on one machine only. Macs with an Intel chip and other ARM computers
-  are not supported.
+- Windows uses WSL2. On a Mac, Underswell runs inside its own Linux environment. We've tested Mac support on
+  one machine so far. Intel Macs and other ARM computers are unsupported.
 - Only one project is active at a time.
 - Releases are not signed. Downloads are checked by SHA-256 and images by digest.
 - Backups stay on the same machine.
@@ -101,8 +122,8 @@ Underswell is **source available** under the Elastic License 2.0. You can use it
 work. Offering it to others as a hosted or managed service needs separate permission. The exact terms are in
 [LICENSE](LICENSE).
 
-The web console and Bosun are free and closed; each has its own short licence
-([BOSUN-LICENSE.txt](BOSUN-LICENSE.txt); the console's is with each release).
+The web console and Bosun are free to use and closed source. Each has a separate licence.
+See [Bosun's licence](BOSUN-LICENSE.txt) here and the console licence in each release.
 
 ## Guides
 
@@ -117,4 +138,12 @@ The web console and Bosun are free and closed; each has its own short licence
 - [Run the project on another machine](docs/en/prepare-a-machine.md)
 - [Report a problem](CONTRIBUTING.md)
 
-Contact: hi@underswell.ai
+## The Underswell DNA
+
+People decide.<br>
+Machines work.<br>
+Every decision is on record.
+
+*Our software evolves. Our DNA doesn't.*
+
+[What the console records and what it leaves out](docs/en/people.md#who-did-what) · [hi@underswell.ai](mailto:hi@underswell.ai)

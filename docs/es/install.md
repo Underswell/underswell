@@ -2,7 +2,10 @@
 
 [English](../en/install.md)
 
-En Windows siga [Underswell en Windows](windows.md), y en una Mac [Underswell en una Mac](mac.md).
+En esta guía instalará Underswell, creará su cuenta y conectará un proveedor de IA. Una vez agregado el
+proyecto, podrá [pedir el primer cambio](writing-a-task.md) desde el navegador.
+
+Si usa [Windows](windows.md) o una [Mac](mac.md), siga la guía de instalación de su sistema.
 
 ## Antes de empezar
 
@@ -44,23 +47,22 @@ quiera: no crea nada dos veces y conserva sus datos.
 
 ## 3. Su cuenta
 
-Mientras no haya agregado un proyecto, `underswell up` arranca además la página de la consola, y su última línea es
-una dirección. Ábrala y elija su contraseña, de al menos 12 caracteres. El usuario es `underswell`. La dirección
-sirve una sola vez, durante una hora; ejecute otra vez `underswell up` para tener una nueva. La página muestra
-después lo que falta: conectar un proveedor y agregar su proyecto.
+Si aún no ha agregado un proyecto, busque la dirección que aparece en la última línea de `underswell up`.
+Ábrala en el navegador y elija una contraseña de al menos 12 caracteres. Su usuario es `underswell`.
+La página le guiará para conectar un proveedor y agregar el proyecto.
 
-Si prefiere la terminal: `underswell enroll`, y escriba dos veces una contraseña nueva.
+- **¿Caducó el enlace?** Solo funciona una vez y dura una hora. Ejecute de nuevo `underswell up` para obtener otro.
+- **¿Prefiere usar la terminal?** Ejecute `underswell enroll` y escriba dos veces la contraseña nueva.
+- **¿Ya tiene una cuenta?** Conserve su usuario y su contraseña. Deje vacío el campo TOTP al entrar.
 
-La cuenta que usted ya tenga se conserva, con su nombre de usuario. Al entrar, deje vacío el código TOTP. La sesión
-de la consola dura 24 horas sin actividad y 7 días como máximo. Para cerrarla use **Cerrar sesión**.
-
-Para que entren otras personas, cada una con su cuenta, vea [Más personas](people.md).
+La sesión caduca tras 24 horas de inactividad o al cabo de 7 días en total. Para terminarla antes, pulse
+**Cerrar sesión**. Las demás personas pueden [entrar con su propia cuenta](people.md).
 
 ## 4. La consola web
 
-La consola viene con la instalación: la línea de instalación la coloca, y `underswell upgrade` trae la nueva.
-Tiene su propia licencia. Se abre en `http://127.0.0.1:7421/app/` desde
-`underswell up`, también antes de agregar un proyecto. `underswell console`, sin nada más, dice qué consola está en uso.
+Después de ejecutar `underswell up`, puede abrir `http://127.0.0.1:7421/app/` incluso antes de agregar un
+proyecto. La consola viene con la instalación y tiene su propia licencia. El comando `underswell upgrade`
+también actualiza la consola incluida. Ejecute `underswell console` sin argumentos para ver cuál está usando.
 
 Una versión que no trae consola tiene una sencilla en inglés en `http://127.0.0.1:7421/console/sign-in`. Estas
 guías muestran la consola web.
@@ -74,11 +76,13 @@ queda al actualizar.
 
 ## 5. Su proveedor
 
+Elija **uno** de estos comandos. Para ChatGPT, use `codex`.
+
     underswell login claude
     underswell login codex
     underswell login opencode
 
-Con uno basta. La primera vez se descarga y se verifica el programa de línea de comandos del proveedor (tarda
+La primera vez se descarga y se verifica el programa de línea de comandos del proveedor (tarda
 unos minutos). Luego se abre su propio inicio de sesión: muestra una dirección que usted abre en el navegador.
 La sesión queda en un volumen de Docker en su máquina; Underswell nunca ve su contraseña.
 
@@ -132,20 +136,24 @@ muestra el comando que hay que ejecutar.
 
 ## Actualizar y volver atrás
 
-Ejecute la línea de instalación de la versión nueva y después:
+Ejecute el comando de instalación de la versión nueva. Sustituya `VERSION` por la versión que quiere instalar.
+Ejecute la primera línea y revise el resultado antes de pasar a la segunda.
 
     underswell upgrade --check VERSION
     underswell upgrade VERSION
 
-La comprobación no cambia nada, salvo lo que descarga y construye. La actualización detiene la aplicación (una
-tarea en curso tiene hasta 540 segundos), hace una copia de seguridad, cambia la base de datos, cambia el
-comando y arranca de nuevo. Si se detiene, dice qué hacer; `underswell upgrade` sin versión sigue donde quedó.
+La comprobación solo descarga y construye lo necesario. La actualización concede hasta 540 segundos a la
+tarea en curso para que termine. Luego detiene la aplicación, hace una copia de seguridad, actualiza la base
+de datos, cambia el comando a la nueva versión y vuelve a arrancar. Si el proceso se detiene, siga las
+instrucciones en pantalla. Para reanudarlo, ejecute `underswell upgrade` sin indicar la versión.
+
+Para volver a la versión anterior, ejecute el siguiente comando.
 
     underswell rollback
 
-vuelve a la versión anterior a la última actualización. Se niega si la versión nueva ya aceptó un commit;
-`rollback --after-landing` sigue de todos modos y la base de datos olvida esa aceptación (el commit permanece en
-su repositorio).
+**Si ya incorporó un commit con la versión nueva**, la operación se detiene. Con `rollback --after-landing`
+se vuelve a la versión anterior y se pierde el registro de esa incorporación en la base de datos.
+El commit permanece en su repositorio.
 
 ## Cuando algo se detiene
 
@@ -162,8 +170,9 @@ su repositorio).
 
 ## Quitarlo y empezar de cero
 
-Esto borra la instalación y sus datos: la base de datos, la copia de su proyecto que tiene Underswell y las
-sesiones de los proveedores. Su carpeta no se toca.
+> **Esto borra la instalación y sus datos.** Su carpeta de trabajo se conserva.
+
+Se eliminan la base de datos, la copia del proyecto que guarda Underswell y las sesiones de los proveedores.
 
 Escriba el nombre de su proyecto en lugar de NAME y pegue el bloque completo, con los paréntesis. Primero muestra lo que
 va a borrar y solo sigue si usted escribe `yes`. Se detiene en el primer comando que falle. Sus mensajes están en

@@ -2,16 +2,17 @@
 
 [English](../en/first-steps-python.md)
 
-Esta guía avanza de a un paso pequeño. No hace falta conocer Underswell.
+Aquí va a pedir un cambio, revisar el código y la prueba, y encontrar el commit aprobado en su carpeta.
+Si es la primera vez que usa Underswell, empiece por la tienda de ejemplo.
 
-- **Ejemplo A**: un proyecto nuevo. Empieza con tres archivos pequeños.
-- **Ejemplo B**: un proyecto que usted ya tiene, con su historial de Git y sus propias pruebas.
-
-En los dos, usted pide un cambio, lo lee, lo aprueba y lo encuentra en su carpeta.
+- **[Ejemplo A](#ejemplo-a-un-proyecto-nuevo)**. Con tres archivos pequeños, tiene lo necesario para agregar
+  un descuento porcentual a una tienda.
+- **[Ejemplo B](#ejemplo-b-un-proyecto-que-usted-ya-tiene)**. Trabaje con su propio proyecto, su historial de Git y sus pruebas.
 
 ## Empiece aquí: seis pasos
 
-Copie **un paso a la vez** y espere a que termine antes de copiar el siguiente.
+Primero [instale Underswell](../../README.es.md#instalación). Luego siga los seis pasos en orden. Espere a que
+termine cada comando antes de continuar.
 
 **1. Arrancar Underswell**
 
@@ -25,7 +26,7 @@ escríbala dos veces. Su usuario es `underswell`. Anote los dos.
 La dirección sirve una sola vez, durante una hora; `underswell up` da una nueva. Si usted ya tenía una cuenta,
 conserva su usuario y su contraseña. Si prefiere la terminal: `underswell enroll`.
 
-**3. Conectar la inteligencia artificial.** Con una alcanza: `claude`, `codex` u `opencode`.
+**3. Conectar un proveedor de IA.** Elija uno de los tres proveedores (`claude`, `codex` u `opencode`). En el ejemplo usamos Claude.
 
     underswell login claude
 
@@ -59,24 +60,24 @@ responda después del signo `>`. Cuando vea `registered:`, pulse Enter y ya sali
 Inicie sesión con su usuario y su contraseña. Si dejó abierta la página del paso 2, ella avanza sola cuando el
 proyecto queda agregado.
 
-Ya está. Ahora pida su primer cambio: vaya a [A4](#a4-pedir-el-primer-cambio). Lo demás de esta guía explica cada paso con
-calma.
+¿Listo para agregar el descuento? [Vaya directamente al paso A4](#a4-pedir-el-primer-cambio).
+Si quiere entender qué sucede en cada paso, siga leyendo.
 
 ## La idea de fondo: primero la prueba
 
-Todos los cambios que esta guía pide con una tarea se hacen con **TDD**, desarrollo guiado por pruebas. La prueba se
-escribe antes que el
-código, en tres pasos:
+Su tienda ya suma los precios. ¿Qué debería pasar si un cliente tiene un descuento? Basta con describir el
+resultado esperado en una frase. «Con precios de 60 y 40 y un descuento del 10 %, el total es 90».
 
-1. **Red** (rojo): se escribe una prueba de lo que usted quiere. Tiene que fallar, porque el código todavía no existe.
-2. **Green** (verde): se escribe el código que hace que pase.
-3. **Refactor** (ordenar): se ordena el código. Todo tiene que seguir pasando.
+Usted aporta el ejemplo. Los agentes escriben la prueba y el código. Cada tarea de esta guía sigue las tres
+etapas del **desarrollo guiado por pruebas (TDD)**.
 
-¿Por qué en ese orden? Si la prueba fallaba antes y ahora pasa, fue por el cambio. Una prueba escrita después podría
-pasar sin comprobar nada.
+1. **Red (rojo).** La prueba nueva tiene que fallar con el proyecto original. Si ya pasaba, ¿cómo sabría si
+   detectaba la falta del descuento?
+2. **Green (verde).** El agente agrega el descuento y la prueba tiene que pasar.
+3. **Refactor (refactorización).** El agente ordena el código y las pruebas deben seguir pasando.
 
-No hace falta que usted sepa escribir pruebas. Usted dice lo que quiere y da un ejemplo. Los agentes dan los tres
-pasos, y Underswell ejecuta las pruebas por su cuenta en cada uno.
+Underswell ejecuta las pruebas por su cuenta en cada etapa. Al revisar el resultado, podrá comparar las
+ejecuciones y leer qué comprobó realmente la prueba.
 
 ## Cinco palabras para empezar
 

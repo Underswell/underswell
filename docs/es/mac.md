@@ -2,8 +2,10 @@
 
 [English](../en/mac.md)
 
-La Mac es nueva: se ha probado en una sola máquina. Underswell funciona en ella dentro de un Linux propio. No hace
-falta saber Linux: una línea lo instala, y se usa desde Terminal y desde el navegador.
+Instalará Underswell con un comando en Terminal y trabajará en el navegador. El instalador prepara un
+entorno Linux propio en su Mac. No hace falta tener experiencia con Linux.
+
+> **La compatibilidad con Mac es reciente.** Hasta ahora hemos probado la instalación en una sola Mac.
 
 ## Qué necesita
 
@@ -28,16 +30,17 @@ Abra una ventana nueva de Terminal:
 
     underswell up
 
-Abra en el navegador la dirección que muestra al final y elija su contraseña. El usuario es `underswell`. Esa
-dirección sirve una sola vez, durante una hora: `underswell up` da una nueva. La página muestra después los pasos que
-faltan y sus comandos. Si prefiere la terminal, `underswell enroll` crea la cuenta.
+Abra en el navegador la dirección de la última línea y elija la contraseña de la cuenta `underswell`.
+El enlace sirve una sola vez y caduca en una hora. Si necesita otro, vuelva a ejecutar `underswell up`.
+La página le muestra los pasos que faltan y los comandos que debe ejecutar. También puede crear la cuenta
+desde la terminal con `underswell enroll`.
 
-Conecte su proveedor:
+Elija el comando de inicio de sesión de su proveedor. Para Claude, ejecute el siguiente.
 
     underswell login claude
 
-`login` muestra una dirección: ábrala en el navegador y siga los pasos. Para ChatGPT escriba
-`underswell login codex`; para OpenCode, `underswell login opencode`.
+Para ChatGPT, ejecute `underswell login codex`. Para OpenCode, ejecute `underswell login opencode`.
+Abra en el navegador la dirección que muestra `login` y siga las instrucciones.
 
 ## 3. Su proyecto
 

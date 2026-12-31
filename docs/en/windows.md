@@ -2,8 +2,8 @@
 
 [Español](../es/windows.md)
 
-Underswell runs on Windows inside WSL, Microsoft's own Linux for Windows. You do not need to know Linux: one
-line installs it, and you use it from PowerShell and from your browser.
+You'll install Underswell from PowerShell and work in your browser. Windows Subsystem for Linux (WSL)
+runs the Linux environment for you. You can start with a single command even if you've never used Linux.
 
 ## What you need
 
@@ -31,16 +31,17 @@ In the same window:
 
     underswell up
 
-Open in your browser the address that it shows last and choose your password. The user name is `underswell`. That
-address works once, for one hour: `underswell up` gives a new one. The page then shows the steps that are left and
-their commands. If you prefer the terminal, `underswell enroll` makes the account.
+Open the address on the last line in your browser and choose a password for the `underswell` account.
+The link works once and expires after an hour. If you need another one, run `underswell up` again.
+The page shows the remaining steps and the commands to run. You can also create the account from the
+terminal with `underswell enroll`.
 
-Connect your provider:
+Choose the login command for your provider. For Claude, run the following command.
 
     underswell login claude
 
-`login` shows an address: open it in your browser and follow the steps. For ChatGPT write `underswell login codex`;
-for OpenCode, `underswell login opencode`.
+For ChatGPT, run `underswell login codex`. For OpenCode, run `underswell login opencode`.
+Open the address shown by `login` in your browser and follow the instructions.
 
 ## 3. Your project
 

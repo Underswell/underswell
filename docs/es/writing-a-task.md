@@ -2,12 +2,15 @@
 
 [English](../en/writing-a-task.md)
 
-Esta página trata de un proyecto agregado con `underswell project add --open`.
+Empiece con un ejemplo que pueda comprobar. «Si el carrito suma 100 y aplico un descuento del 10 %, debo
+pagar 90. Sin descuento, el total debe seguir siendo el mismo». Así el agente sabe qué debe cambiar y qué
+debe seguir funcionando.
 
 ## Antes de la primera tarea
 
-El proyecto tiene que estar registrado: el comando muestra una línea que empieza con `registered:`. Si el agente
-guardó cambios en su carpeta, o usted hizo commits, ejecute `underswell project sync`.
+Esta guía supone que agregó el proyecto con `underswell project add --open`. Para confirmar que quedó
+registrado, busque una línea que empiece por `registered:`. Si el agente guardó cambios en su carpeta o
+usted hizo commits, ejecute `underswell project sync` antes de crear la tarea.
 
 ## Crearla
 
@@ -21,34 +24,37 @@ guardó cambios en su carpeta, o usted hizo commits, ejecute `underswell project
 
 ## Un pedido que funciona
 
-- Pida una sola cosa. Divida el trabajo grande en varias tareas, una después de otra.
-- Diga qué debe pasar, con un ejemplo: "Un carrito de 100 con un código de 10 por ciento cuesta 90."
-- Diga qué no debe cambiar.
-- Si los conoce, nombre los archivos que hay que leer primero.
-- Escriba todo lo que el agente necesita. No sabe lo que usted tiene en mente.
+Pida un cambio por tarea. Incluya los datos de entrada, el resultado esperado y lo que debe seguir
+funcionando. Si sabe qué archivos conviene leer primero, indíquelos. Divida los pedidos grandes en tareas
+separadas e incluya en cada una el contexto que necesita el agente.
 
 ## El nombre de la prueba
 
-La consola pide dos cosas: la ruta del archivo de prueba y el nombre de la prueba.
+Elija una prueba nueva que aún no pase. Puede ir en un archivo nuevo o en uno que ya exista. Para el ejemplo
+del carrito, los dos campos podrían quedar así.
 
-- La ruta empieza en la carpeta principal del proyecto.
-- El nombre es el de una prueba, tal como lo muestra su herramienta de pruebas.
-- Es una prueba que todavía no pasa: una nueva. Puede ir en un archivo nuevo o en uno que ya exista.
+| Campo | Ejemplo |
+|---|---|
+| Ruta desde la carpeta principal del proyecto | `tests/test_cart.py` |
+| Nombre tal como lo muestra su herramienta de pruebas | `test_total_with_discount` |
 
-En la consola sencilla los dos van en una línea, en el campo **Product input**:
+En la consola sencilla, escriba los dos valores en una sola línea en **Product input**.
 
     {"version":1,"language":"open","required_test":"tests/test_cart.py::test_total_with_discount"}
 
 ## Qué pasa después
 
-La tarea tiene tres pasos. El primero escribe la prueba; solo ese archivo puede cambiar, y se pueden agregar
-archivos nuevos. La prueba tiene que fallar. El segundo hace que pase. El tercero ordena el código. Underswell
-ejecuta las pruebas y luego las ejecuta otra vez. Cuando la tarea diga **Pendiente de revisión**, pulse **Revisar
-candidato** y lea todo el cambio. Después pulse **Continuar a la decisión**, apruebe o rechace, y pulse **Solicitar
-Land**. El motivo es opcional.
+1. **Red.** El agente escribe la prueba, que debe fallar. De los archivos existentes, solo puede modificar
+   el archivo de prueba indicado. También puede agregar archivos nuevos.
+2. **Green.** El agente hace que la prueba pase.
+3. **Refactor.** El agente ordena el código.
 
-El segundo y el tercer paso pueden cambiar otros archivos de pruebas. **Evidencia** los nombra; revise esos cambios
-con cuidado.
+Underswell ejecuta las pruebas dos veces. Cuando vea **Pendiente de revisión**, pulse **Revisar candidato** y lea
+todo el cambio. **Revise también los demás archivos de pruebas que aparecen en Evidencia.** El segundo y el
+tercer paso pueden modificarlos.
+
+Pulse **Continuar a la decisión** para aprobar o rechazar el cambio. El motivo es opcional. Si lo aprueba,
+pulse **Solicitar Land**.
 
 ## Rechazos y qué hacer
 

@@ -4,48 +4,63 @@
 
 [English](README.md) · [www.underswell.ai](https://www.underswell.ai)
 
-¿Empieza un proyecto nuevo o ya tiene uno en marcha? Diga con sus palabras lo que quiere lograr.
-Underswell pone a trabajar en ello a agentes de inteligencia artificial, en su propia computadora. Ejecuta él
-mismo las pruebas y le muestra qué cambió y qué lo demuestra. Usted tiene la última palabra.
+Underswell le permite desarrollar software con agentes de IA en su propia máquina. Puede empezar con una
+carpeta vacía o con un proyecto en marcha. Describa el cambio con sus palabras y abra el navegador para ver
+el código, las pruebas y los resultados. Usted decide qué se incorpora al proyecto.
 
-**Underswell se construye con Underswell.** Sus propios cambios pasan por las mismas tareas, pruebas y revisión
-que pasarán los de usted.
+[Probar el ejemplo en Python](docs/es/first-steps-python.md#empiece-aquí-seis-pasos) · [Instalar Underswell](#instalación) · [Invitar a otra persona](docs/es/people.md)
+
+## Por qué empezamos por la prueba
+
+Imagine que le pide a un agente que agregue un descuento a su tienda. Hay dos artículos en el carrito, uno
+de 60 y otro de 40. Con un 10 % de descuento, espera pagar 90. El agente le dice que todas las pruebas pasan.
+**¿Habrían detectado esas pruebas que faltaba el descuento?**
+
+Esa pregunta explica por qué usamos el desarrollo guiado por pruebas (TDD). En Underswell puede ver cómo
+la prueba falla con el código original y pasa después del cambio. Underswell ejecuta las pruebas por su cuenta
+para que usted pueda revisar la evidencia junto al código.
+
+**Underswell se construye con Underswell.** Nuestros cambios pasan por las mismas tareas, pruebas y revisiones.
 
 ## Una tarea, desde las palabras hasta el commit
 
-1. Usted agrega la carpeta del proyecto. Un agente averigua cómo ponerlo a funcionar y Underswell repite esos
-   pasos en un contenedor nuevo para comprobarlos.
-2. Usted escribe lo que quiere, con palabras comunes, y da el nombre de la prueba que debe demostrar que funciona.
-3. Un primer paso escribe esa prueba. Tiene que fallar con su proyecto tal como está.
-4. Los pasos siguientes hacen que pase y ordenan el código. Underswell ejecuta las pruebas, cada vez dos veces.
-   Si una prueba que antes funcionaba ahora falla, el cambio se detiene.
-5. Usted lee el cambio completo en el navegador. Lo aprueba o lo rechaza.
-6. Usted pulsa **Land**. El commit aprobado entra en su proyecto.
+1. **Agregue la carpeta del proyecto.** Un agente averigua cómo ejecutarlo. Underswell repite los pasos en un
+   contenedor nuevo para comprobar que funcionan.
+2. **Describa el cambio.** Dé un ejemplo como el del descuento e indique el nombre de la prueba que debe demostrarlo.
+3. **Red.** Un agente escribe la prueba. Tiene que fallar con el código original.
+4. **Green y Refactor.** Los agentes hacen que la prueba pase y después ordenan el código. En cada etapa,
+   Underswell ejecuta las pruebas dos veces. Si falla una que antes pasaba, el cambio se detiene.
+5. **Revise el resultado.** Lea el cambio completo en el navegador, incluidas las modificaciones a las pruebas.
+   Puede aprobarlo o rechazarlo.
+6. **Incorpore el cambio.** Pulse **Land** para incorporar el commit aprobado a su proyecto.
 
-Que las comprobaciones pasen solo quiere decir eso: que pasaron. No significa que el cambio no tenga errores.
-Léalo.
+Las pruebas le dicen qué casos funcionaron. Por ejemplo, un total de 90 dice poco sobre un carrito sin descuento.
+Antes de aprobar el cambio, compruebe que las pruebas cubren los casos que le importan.
 
 ## Conozca a Bosun
 
 **Usted duerme. Bosun mantiene el trabajo en marcha.**
 
-Dígale a Bosun lo que quiere, con sus palabras. Él lo convierte en tareas pequeñas, las empieza una tras otra,
-incorpora lo que quedó demostrado y se puede deshacer, y le pregunta solo lo que le toca decidir a usted. Su manera
-de trabajar se cambia conversando con él, no llenando formularios.
+Cuéntele a Bosun en la consola web qué quiere cambiar. Bosun divide el trabajo en tareas pequeñas y las hace
+una por una. De forma predeterminada, incorpora los cambios que pasan las pruebas y se pueden deshacer.
+Cuando necesita su criterio, le pregunta. ¿Prefiere revisar cada cambio? Dígale «Pregúnteme antes de incorporar algo».
 
 [Conozca a Bosun](docs/es/bosun.md) · [Primeros pasos con Bosun](docs/es/first-steps-bosun.md)
 
-Bosun es gratis y viene en las imágenes oficiales. Su código no está en este repositorio; lo que usted construya
-desde aquí funciona sin él.
+Bosun es gratuito y viene incluido en las imágenes oficiales. Su código es privado. Si compila Underswell
+a partir de este repositorio, funcionará sin Bosun.
 
 ## Qué necesita
 
-- Una computadora con Linux de 64 bits (x86_64), o con Windows 10 (22H2) o Windows 11 y WSL2, o una Mac con chip
-  de Apple (macOS 13 o posterior).
-- Docker. En Linux, Docker en modo sin root (en Windows y en la Mac lo deja listo el instalador).
-- Git.
-- 10 GiB libres en disco, o más si el proyecto es grande.
-- Una cuenta propia en Claude o ChatGPT, o una clave de OpenCode. Lo que consumen los agentes lo paga usted a su proveedor.
+- [Linux en x86_64](docs/es/install.md), [Windows 10 (22H2) u 11 con WSL2](docs/es/windows.md) o una
+  [Mac con chip de Apple](docs/es/mac.md) y macOS 13 o posterior.
+- Docker y Git. En Linux, use Docker sin privilegios de administrador (rootless). En Windows y Mac, el instalador
+  configura Docker por usted.
+- Al menos 10 GiB libres en Linux. Las guías de Windows y Mac piden 20 GB. Reserve más espacio para proyectos grandes.
+- Una cuenta de Claude o ChatGPT, o una clave de OpenCode. Usted paga a su proveedor el consumo de los agentes.
+
+> **Antes de agregar un proyecto**, revise si sus archivos contienen credenciales. Underswell se ejecuta en su
+> máquina, pero su proveedor de IA recibe el código. Consulte los detalles del [modo abierto](#modo-abierto).
 
 ## Instalación
 
@@ -61,38 +76,44 @@ En una Mac, en Terminal:
 
     curl -fsSL https://github.com/Underswell/underswell/releases/latest/download/install-mac.sh | sh
 
-**¿Primera vez?** Siga [estos seis pasos](docs/es/first-steps-python.md#empiece-aquí-seis-pasos), de cero a su primera tarea con un
-proyecto de ejemplo.
+**¿Primera vez?** [Pruebe un proyecto pequeño en Python en seis pasos](docs/es/first-steps-python.md#empiece-aquí-seis-pasos).
+Podrá seguir el ejemplo del descuento desde la primera prueba que falla hasta el commit en su carpeta.
 
-Si ya tiene un proyecto (en una Mac, en una ventana nueva de Terminal y con el proyecto dentro de su carpeta personal):
+**¿Ya tiene un proyecto?** Sustituya el nombre y la ruta del ejemplo por los suyos. En una Mac, abra una ventana
+nueva de Terminal y use un proyecto dentro de su carpeta personal.
 
     underswell up
     underswell login claude
     underswell project add --open mi-proyecto /ruta/de/mi-proyecto
 
-`underswell up` muestra una dirección: ábrala y elija su contraseña (en la terminal: `underswell enroll`).
-Para usar ChatGPT, escriba `login codex`; para usar OpenCode con su clave, `login opencode`. La consola web viene
-con la instalación, en `http://127.0.0.1:7421/app/`.
+`underswell up` muestra una dirección. Ábrala para elegir su contraseña o ejecute `underswell enroll` en la
+terminal. Si usa ChatGPT, sustituya el comando de inicio de sesión de Claude por `underswell login codex`.
+Si usa OpenCode, escriba `underswell login opencode`.
+
+Abra la consola web en `http://127.0.0.1:7421/app/`.
 
 ## Modo abierto
 
-`project add --open` toma su carpeta tal como está. No hay que elegir lenguaje ni escribir configuración.
-Antes de usarlo, tenga en cuenta:
+Con `project add --open` puede usar su carpeta tal como está, sin elegir un lenguaje ni escribir un archivo
+de configuración. Si el agente no consigue ejecutar el proyecto, le explica qué falló o le pide ayuda.
 
-- Su código se envía al proveedor que haya conectado.
-- Se usan las claves y contraseñas que estén en los archivos del proyecto.
-- Los contenedores del proyecto no pueden llegar a los servidores externos que nombre su configuración. Con
-  `--real-services` sí llegan, y lo que un agente haga allí es real.
-- Si la carpeta no tiene un repositorio Git, Underswell crea uno con un primer commit.
-- Cuando el trabajo de un agente pasa, Underswell puede guardarlo en un commit en su repositorio, en la rama
-  que usted agregó.
-- Puede que el agente no logre hacer funcionar su proyecto. En ese caso le dice qué falló o le hace preguntas.
+- **Código y credenciales.** El proveedor que conecte recibe el código. El proyecto usa las claves y
+  contraseñas que haya en sus archivos.
+- **Servicios externos.** Por defecto, los contenedores del proyecto no pueden acceder a los servidores externos
+  de su configuración. Con `--real-services`, los agentes pueden acceder a ellos y hacer cambios reales allí.
+- **Historial de Git.** Si la carpeta no tiene un repositorio Git, Underswell lo crea y hace el primer commit.
+  Cuando un cambio pasa las comprobaciones, Underswell puede guardarlo en la rama que usted agregó.
+
+## Trabajar en equipo
+
+Cada persona tiene su propia cuenta. Todos pueden invitar o quitar personas, cambiar los ajustes y aprobar trabajo.
+Solo la primera cuenta puede escribirle a Bosun. Antes de compartir la instalación, consulte
+[cómo invitar a alguien y revisar la actividad](docs/es/people.md).
 
 ## Lo que todavía no hace
 
-- No funciona directamente en Windows ni en macOS. En Windows funciona con WSL2 y en una Mac dentro de un Linux
-  propio. La Mac es nueva y se ha probado en una sola máquina. No se admiten las Mac con chip de Intel ni otras
-  computadoras ARM.
+- En Windows, Underswell funciona con WSL2. En Mac, usa su propio entorno Linux. Por ahora lo hemos probado
+  en una sola Mac. No se admiten las Mac con chip Intel ni otras computadoras ARM.
 - Solo hay un proyecto activo a la vez.
 - Las versiones no están firmadas. Las descargas se verifican por SHA-256 y las imágenes por su huella (digest).
 - Las copias de seguridad quedan en la misma máquina.
@@ -104,8 +125,8 @@ Underswell tiene el **código fuente disponible** (source available) bajo la Ela
 adaptarlo para su propio trabajo. Para ofrecerlo a otros como servicio alojado o administrado se necesita un
 permiso aparte. Los términos exactos están en [LICENSE](LICENSE).
 
-La consola web y Bosun son gratis y cerrados; cada uno tiene su propia licencia corta
-([BOSUN-LICENSE.txt](BOSUN-LICENSE.txt); la de la consola va con cada versión).
+La consola web y Bosun son gratuitos y de código cerrado. Cada uno tiene su propia licencia.
+Puede leer aquí la [licencia de Bosun](BOSUN-LICENSE.txt). La de la consola se incluye con cada versión.
 
 ## Guías
 
@@ -120,4 +141,12 @@ La consola web y Bosun son gratis y cerrados; cada uno tiene su propia licencia 
 - [Ejecutar el proyecto en otra máquina](docs/es/prepare-a-machine.md)
 - [Informar un problema](CONTRIBUTING.es.md)
 
-Contacto: hi@underswell.ai
+## El ADN de Underswell
+
+Las personas deciden.<br>
+Las máquinas trabajan.<br>
+Cada decisión queda registrada.
+
+*Nuestro software evoluciona. Nuestro ADN no.*
+
+[Qué registra la consola y qué queda fuera](docs/es/people.md#quién-hizo-qué) · [hi@underswell.ai](mailto:hi@underswell.ai)

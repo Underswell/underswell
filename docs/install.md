@@ -1,27 +1,31 @@
 # Install Underswell
 
-- English: [en/install.md](en/install.md)
-- Español: [es/install.md](es/install.md)
-- Windows: [en/windows.md](en/windows.md), [es/windows.md](es/windows.md)
-- Mac: [en/mac.md](en/mac.md), [es/mac.md](es/mac.md)
+Choose your system and language. / Elija su sistema e idioma.
 
-Some messages of the program name this file. What they mean:
+| System / Sistema | English | Español |
+|---|---|---|
+| Linux | [Install on Linux](en/install.md) | [Instalar en Linux](es/install.md) |
+| Windows | [Install on Windows](en/windows.md) | [Instalar en Windows](es/windows.md) |
+| Mac | [Install on Mac](en/mac.md) | [Instalar en Mac](es/mac.md) |
+
+If a message in the terminal brought you here, see the two cases below.
 
 ## Another port
 
-When another program holds the port and you want to keep that program:
+If another program needs the current port, choose a free one and replace `PORT` below with its number.
 
     underswell down
     docker ps -aq --filter label=com.docker.compose.project=uwinstall | xargs -r docker rm
     underswell port PORT
     underswell up
 
-This removes only Underswell's containers. Your data stays: it is in Docker volumes.
+This removes only Underswell's containers. Docker keeps your data in volumes.
 
 ## Upgrade and roll back
 
-The steps are in [en/install.md](en/install.md#upgrade-and-go-back) and [es/install.md](es/install.md).
+Follow the upgrade guide in [English](en/install.md#upgrade-and-go-back) or
+[español](es/install.md#actualizar-y-volver-atrás).
 
-"The current model assignment has no entry for ...": the newer release has a role that your stored choice of models
-does not name yet. The upgrade stopped before it changed anything, and the release you have goes on working. Please
-report it with the text of the message; the notes of the newer release say how to add the entry.
+**“The current model assignment has no entry for ...”** means the new release adds a role that your saved
+model assignments don't cover. The upgrade stopped before making any changes. Your current release keeps
+running. Please report the exact message and check the new release notes for instructions on adding the entry.

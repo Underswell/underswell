@@ -2,16 +2,16 @@
 
 [Español](../es/first-steps-python.md)
 
-This guide goes one small step at a time. You need no experience with Underswell.
+You'll ask Underswell for a change, review the code and the test, then find the approved commit in your
+own folder. If this is your first time, start with the shop example. You don't need any experience with Underswell.
 
-- **Example A**: a new project. You start with three small files.
-- **Example B**: a project that you already have, with its own Git history and its own tests.
-
-In both you ask for a change, read it, approve it, and find it in your folder.
+- **[Example A](#example-a-a-new-project)** starts with three small files. You'll add a percentage discount to a shop.
+- **[Example B](#example-b-a-project-that-you-already-have)** uses your own project, Git history and tests.
 
 ## Start here: six steps
 
-Copy **one step at a time**, and wait until it ends before you copy the next one.
+[Install Underswell](../../README.md#install) first. Then follow the six steps in order. Wait for each command to
+finish before you move on.
 
 **1. Start Underswell**
 
@@ -25,7 +25,7 @@ it twice. Your username is `underswell`. Write both down.
 The address works once, for one hour; `underswell up` gives a new one. If you already had an account, keep your
 username and password. If you prefer the terminal: `underswell enroll`.
 
-**3. Connect the AI.** One is enough: `claude`, `codex` or `opencode`.
+**3. Connect an AI provider.** Choose one provider (`claude`, `codex` or `opencode`). This example uses Claude.
 
     underswell login claude
 
@@ -59,24 +59,24 @@ answer after the `>` sign. When you see `registered:`, press Enter and you are o
 Sign in with your username and password. If you left the page of step 2 open, it moves on by itself when the project
 is added.
 
-That is all. Now ask for your first change: go to [A4](#a4-ask-for-the-first-change). The rest of this guide explains each
-step slowly.
+Ready to add the discount? [Go straight to A4](#a4-ask-for-the-first-change). If you'd like to understand
+what happens along the way, read on.
 
 ## The idea behind it: the test goes first
 
-Every change in this guide that you ask for as a task is done with **TDD**, test-driven development. The test is written
-before the code, in
-three steps:
+Your shop already adds up prices. What happens if a customer has a discount code? You can describe the
+result you expect in one sentence. “With prices of 60 and 40 and a 10% discount, the total is 90.”
 
-1. **Red**: write a test for what you want. It must fail, because the code is not there yet.
-2. **Green**: write the code that makes it pass.
-3. **Refactor**: tidy the code. Everything must still pass.
+You supply the example. The agents write the test and the code. Each task in this guide follows the
+three stages of **test-driven development (TDD)**.
 
-Why this order? A test that failed before and passes now shows that the change did it. A test written afterwards
-could pass without checking anything.
+1. **Red.** The new test must fail on the original project. If it already passes, how would you know
+   whether it caught the missing discount?
+2. **Green.** The agent adds the discount and the test must pass.
+3. **Refactor.** The agent tidies the code while keeping the tests passing.
 
-You do not need to know how to write tests. You say what you want and give an example. The agents take the three
-steps, and Underswell runs the tests itself in each one.
+Underswell runs the tests itself at every stage. When you review the result, you can compare the runs and
+read what the test actually checked.
 
 ## Five words to know
 
