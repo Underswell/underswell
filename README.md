@@ -21,6 +21,10 @@ alongside the code.
 
 **Underswell builds Underswell.** We put our own changes through the same tasks, tests and review.
 
+[The Missing Test](docs/en/Underswell-The-Missing-Test.pdf) · A letter from Danilo, founder of Audeliz (PDF, 12 pages, January 1, 2027).
+
+[Captain’s Log](docs/en/journal/README.md) · Daily notes on building Underswell, including what went wrong.
+
 ## One task, from words to commit
 
 1. **Add your project folder.** An agent works out how to run your project. Underswell repeats the steps in a
@@ -34,6 +38,25 @@ alongside the code.
 
 Passing tests tell you which cases worked. For example, a total of 90 tells you little about a cart with
 no discount. Before you approve, check that the tests cover the cases you care about.
+
+## Which AI model fits your project?
+
+Start with a bug you know well. Keep one example that reproduces it out of the task description.
+That example is your independent check.
+
+In **Operations → View assignments**, choose the provider and model for each role. You can connect
+Claude Code, Codex, OpenCode and GitHub Copilot at the same time. See [how to assign models](docs/en/install.md#several-providers).
+
+To compare two models yourself, give each the same request on a fresh copy of the same commit.
+Change only the model for the role you're testing. Did the new test catch the bug before the fix?
+Does your own example pass now? Compare the changes, retries, time and cost, including failed attempts.
+
+**Where does the code go?** Underswell runs on your infrastructure. A hosted provider receives your code,
+even if the model is free to try or its weights are available to download. Some free trials are temporary.
+Check [OpenCode’s terms for each model](https://opencode.ai/docs/console/models/#privacy) before sending code.
+
+**In testing.** We're trying open-weight models on our own hardware. We're also exploring how teams could
+combine local and hosted models. We haven't verified the full workflow offline in 0.60.
 
 ## Meet Bosun
 

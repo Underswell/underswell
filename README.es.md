@@ -22,6 +22,10 @@ para que usted pueda revisar la evidencia junto al código.
 
 **Underswell se construye con Underswell.** Nuestros cambios pasan por las mismas tareas, pruebas y revisiones.
 
+[La prueba que faltaba](docs/es/Underswell-La-prueba-que-faltaba.pdf) · Carta de Danilo, fundador de Audeliz (PDF, 12 páginas, 1 de enero de 2027).
+
+[La bitácora del capitán](docs/es/journal/README.md) · El día a día de construir Underswell, incluidos los tropiezos.
+
 ## Una tarea, desde las palabras hasta el commit
 
 1. **Agregue la carpeta del proyecto.** Un agente averigua cómo ejecutarlo. Underswell repite los pasos en un
@@ -36,6 +40,26 @@ para que usted pueda revisar la evidencia junto al código.
 
 Las pruebas le dicen qué casos funcionaron. Por ejemplo, un total de 90 dice poco sobre un carrito sin descuento.
 Antes de aprobar el cambio, compruebe que las pruebas cubren los casos que le importan.
+
+## ¿Qué modelo de IA funciona mejor en su proyecto?
+
+Empiece con un error que conozca bien. Guárdese un ejemplo que lo reproduzca y déjelo fuera de la
+descripción de la tarea. Le servirá para comprobar la solución por su cuenta.
+
+En **Operaciones → Ver asignaciones**, elija el proveedor y el modelo para cada rol. Puede conectar
+Claude Code, Codex, OpenCode y GitHub Copilot a la vez. Vea [cómo asignar los modelos](docs/es/install.md#varios-proveedores).
+
+Para comparar dos modelos, pida el mismo cambio a cada uno en copias separadas del mismo commit.
+Cambie solo el modelo del rol que quiere evaluar. ¿La prueba nueva detectó el error antes del arreglo?
+¿Pasa ahora el ejemplo que se guardó? Compare los cambios, los reintentos, el tiempo y el coste,
+incluidos los intentos fallidos.
+
+**¿Adónde va su código?** Underswell se ejecuta en su infraestructura. Si usa un proveedor externo,
+este recibe su código aunque el modelo sea gratuito o sus pesos se puedan descargar. Algunas ofertas
+gratuitas son temporales. Antes de enviar código, consulte [las condiciones de cada modelo en OpenCode](https://opencode.ai/docs/console/models/#privacy).
+
+**En pruebas.** Estamos probando modelos de pesos abiertos en nuestras propias máquinas. También estudiamos
+cómo combinar modelos locales y externos. En la 0.60 aún no hemos verificado el proceso completo sin Internet.
 
 ## Conozca a Bosun
 
