@@ -44,7 +44,7 @@ func OpenWatch(r io.Reader, model string, kill func(streamwatch.Violation)) (str
 
 func watch(r io.Reader, model string, kill func(streamwatch.Violation), names []string) (streamwatch.Verdict, error) {
 	// A run may ask for any model of the approved catalog.
-	if err := models.ValidateCodexProduct(model); err != nil {
+	if err := models.ValidateName("codex", model); err != nil {
 		return streamwatch.Verdict{}, err
 	}
 	w := &watcher{model: model, names: names}
@@ -62,7 +62,7 @@ func watch(r io.Reader, model string, kill func(streamwatch.Violation), names []
 			viol = &streamwatch.Violation{Reason: "event-too-large", Detail: fmt.Sprintf("an event is over %d bytes", streamwatch.MaxEvent),
 				Event: json.RawMessage(`"(over the cap)"`)}
 		}
-		if viol != nil {
+		if viol != nil && streamwatch.Stops(r, *viol) {
 			w.v.Violation = viol
 			kill(*viol)
 			return w.v, nil
@@ -117,6 +117,7 @@ func (w *watcher) event(line []byte) *streamwatch.Violation {
 	case typ == "turn.completed":
 		return w.turnCompleted(ev, line)
 	case typ == "turn.failed":
+		w.open = false
 		errObj, _ := ev["error"].(map[string]any)
 		return violation("turn-failed", line, "turn %d failed: %s", w.turns, errorMessage(errObj))
 	case typ == "error":

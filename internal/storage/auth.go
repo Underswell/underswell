@@ -160,6 +160,11 @@ type SignInSlot = authstate.SignInSlot
 // 5 minutes ago or more starts again at 1. The row locks of that one statement serialize concurrent attempts, so
 // the one past the limit always sees it. Refused attempts count too; they never move the window's start.
 func (s *AuthStore) ReserveSignIn(ctx context.Context, account, source string) (SignInSlot, error) {
+	// A10: the past windows are deleted, so that a stranger's names do not stay; a row that another attempt holds is left.
+	if _, err := s.pool.Exec(ctx, `DELETE FROM sign_in_limits WHERE ctid IN (SELECT ctid FROM sign_in_limits
+		WHERE window_start + interval '`+signInWindow+`' <= now() FOR UPDATE SKIP LOCKED)`); err != nil {
+		return SignInSlot{}, fmt.Errorf("delete the past sign-in windows: %w", err)
+	}
 	// the source is charged with what the name's window still allows: a refused name costs it nothing
 	begins := `
 		    window_start = CASE WHEN l.window_start + interval '` + signInWindow + `' <= now() THEN now() ELSE l.window_start END,

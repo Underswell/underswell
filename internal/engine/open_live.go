@@ -47,14 +47,20 @@ func (s liveStreamer) Follow(ctx context.Context, container string) (io.ReadClos
 	if err != nil {
 		return nil, err
 	}
-	return struct {
-		io.Reader
-		io.Closer
-	}{io.TeeReader(rd, &liveWriter{tell: s.tell}), rd}, nil
+	return liveStream{io.TeeReader(rd, &liveWriter{tell: s.tell}), rd}, nil
 }
 
+type liveStream struct {
+	io.Reader
+	rd io.ReadCloser
+}
+
+func (s liveStream) Close() error { return s.rd.Close() }
+func (s liveStream) End() error   { return endOf(s.rd) }
+
 // liveEvent reads one line: codex's agent_message and run items, claude's text and tool_use blocks,
-// opencode's text and tool_use parts (a tool_use line comes when the call has ended).
+// opencode's text and tool_use parts (a tool_use line comes when the call has ended), Copilot's messages and the
+// start of each of its commands.
 func liveEvent(line []byte, tell func(says bool, text string)) {
 	type args struct{ Command string }
 	var ev struct {
@@ -67,6 +73,10 @@ func liveEvent(line []byte, tell func(says bool, text string)) {
 			Type, Text, Tool string
 			Arguments        args
 		}
+		Data struct {
+			Content, ToolName string
+			Arguments         args
+		}
 		Message struct {
 			Content []struct {
 				Type, Text, Name string
@@ -77,6 +87,10 @@ func liveEvent(line []byte, tell func(says bool, text string)) {
 	// A field of another shape elsewhere in the event leaves the ones read here as they are.
 	_ = json.Unmarshal(line, &ev)
 	switch {
+	case ev.Type == "assistant.message" && ev.Data.Content != "":
+		tell(true, ev.Data.Content)
+	case ev.Type == "tool.execution_start" && ev.Data.ToolName == "bridge-run" && ev.Data.Arguments.Command != "":
+		tell(false, ev.Data.Arguments.Command)
 	case ev.Type == "text" && ev.Part.Text != "":
 		tell(true, ev.Part.Text)
 	case ev.Type == "tool_use" && ev.Part.Tool == opencoderun.BridgeServer+"_run" && ev.Part.State.Input.Command != "":

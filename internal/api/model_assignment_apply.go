@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"underswell/internal/did"
 
 	"underswell/internal/auth"
@@ -47,21 +48,68 @@ func (h *assignmentHandler) apply(ctx context.Context, req AssignmentRequest, p 
 	if err != nil {
 		return storage.StoredAssignment{}, err
 	}
-	if status, reason, there := checkAssignment(req, cur, h.keys, h.runtimes); status != 0 {
+	was, unit := cur, (*models.Entry)(nil)
+	if h.def != nil {
+		unit = &models.Entry{Runtime: h.def.Runtime, Model: h.def.Model, Effort: h.def.Effort}
+		if cur.ID == 0 { // nothing stored: the unit's choice is the one already made
+			was.Entries = models.EveryKey(*unit, h.keys)
+		}
+	}
+	status, reason, there := checkAssignment(req, was, h.keys, h.runtimes)
+	if there && req.General != "" && req.General != h.general(ctx, cur.ID) {
+		there = false // the entries are these, the general model is not: a change of it is stored
+		if status == http.StatusUnprocessableEntity {
+			status = 0
+		}
+	}
+	for _, e := range req.Entries { // a new choice: what is stored stays as it is
+		if why := h.unconnected(e.Runtime); status == 0 && why != "" && !slices.Contains(cur.Entries, e) {
+			status, reason = http.StatusUnprocessableEntity, why
+		}
+	}
+	if status != 0 {
 		return storage.StoredAssignment{}, &AssignmentRefusal{Status: status, Reason: reason, Already: there}
 	}
-	rev := storage.AssignmentRevision{PrevID: req.PrevID, Entries: req.Entries, AccountID: p.AccountID, Reason: req.Reason}
+	rev := storage.AssignmentRevision{PrevID: req.PrevID, Entries: req.Entries, AccountID: p.AccountID, Reason: req.Reason, General: req.General, Unit: unit}
 	switch err := h.writes.Store(ctx, rev, h.keys); {
 	case errors.Is(err, storage.ErrAssignmentMoved):
 		now, readErr := h.reads.CurrentAssignment(ctx)
 		return storage.StoredAssignment{}, &AssignmentRefusal{Status: http.StatusConflict, Reason: "the model assignment moved: read it again",
-			Already: readErr == nil && models.Digest(req.Entries) == now.Digest}
+			Already: readErr == nil && models.Digest(req.Entries) == now.Digest &&
+				(req.General == "" || req.General == h.general(ctx, now.ID))}
 	case errors.Is(err, storage.ErrAssignmentRefused):
 		return storage.StoredAssignment{}, &AssignmentRefusal{Status: http.StatusUnprocessableEntity, Reason: "the model assignment refused the revision"}
 	case err != nil:
 		return storage.StoredAssignment{}, err
 	}
 	return h.reads.CurrentAssignment(ctx)
+}
+
+type generalReads interface {
+	GeneralModel(ctx context.Context, id int64) (string, error)
+}
+
+// general is the general model of revision id, "" when it was not said or not read: never a guess.
+func (h *assignmentHandler) general(ctx context.Context, id int64) string {
+	reads, ok := h.reads.(generalReads)
+	if !ok || id == 0 {
+		return ""
+	}
+	name, err := reads.GeneralModel(ctx, id)
+	if err != nil {
+		h.log.Warn("read the general model", "err", err)
+		return ""
+	}
+	return name
+}
+
+// answer is assignmentJSON with the current revision's general model, null when it was not said.
+func (h *assignmentHandler) answer(ctx context.Context, cur storage.StoredAssignment) map[string]any {
+	body := assignmentJSON(cur, h.author(ctx, cur.ID), h.keys, h.runtimes)
+	if current, ok := body["current"].(map[string]any); ok {
+		current["general"] = orNull(h.general(ctx, cur.ID))
+	}
+	return body
 }
 
 // author is the account that stored revision id, read from the revisions beside the current one, so that the
@@ -99,7 +147,7 @@ func (h *assignmentHandler) read(w http.ResponseWriter, r *http.Request, _ auth.
 		h.internal(w, "read the model assignment", err)
 		return
 	}
-	body := assignmentJSON(cur, h.author(r.Context(), cur.ID), h.keys, h.runtimes)
+	body := h.answer(r.Context(), cur)
 	if h.def != nil {
 		body["default"] = h.def
 	}
@@ -132,5 +180,5 @@ func (h *assignmentHandler) store(w http.ResponseWriter, r *http.Request, p auth
 		return
 	}
 	tell(w, did.Done, "", "")
-	writeJSON(w, http.StatusCreated, assignmentJSON(cur, h.author(r.Context(), cur.ID), h.keys, h.runtimes))
+	writeJSON(w, http.StatusCreated, h.answer(r.Context(), cur))
 }

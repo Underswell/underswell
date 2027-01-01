@@ -26,6 +26,10 @@ func (h *handler) forgot(w http.ResponseWriter, r *http.Request, _ auth.Principa
 		refuse(w, http.StatusServiceUnavailable, linkUnchecked)
 		return
 	}
+	if h.noPage(ready) { // the same for every name
+		refuse(w, http.StatusConflict, unopened)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"mail": ready})
 	if !ready {
 		return

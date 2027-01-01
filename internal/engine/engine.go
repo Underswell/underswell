@@ -415,8 +415,8 @@ type attempt struct {
 	explained     *changeNote           // the final commit's change and the product's note on it
 	records       []product.Record      // the entries appended before the agent, with their identities
 	// dyn is the dynamic sandbox's image and cache of this attempt, nil when the task runs the server's image.
-	dyn    *DynEnv
-	joined string // the project's container of an open turn (open_turn.go), "" for an attempt of a task
+	dyn      *DynEnv
+	openTurn // what a turn of a project has beyond an attempt (open_whole.go)
 }
 
 // toolRun is one product tool's recorded run on the final commit.
@@ -800,7 +800,7 @@ func (e *Engine) kill(ctx context.Context, a *attempt, why string) {
 // judge decides, once the stream has ended, whether the run succeeded: no violation, a
 // clean result event, a zero exit code and a commit on top of the base commit.
 func (e *Engine) judge(ctx context.Context, a *attempt) {
-	a.setup = a.runtime().Setup(func() string {
+	a.setup = setupOf(a.runtime(), a.sel.model, func() string {
 		res, _ := e.cfg.Docker.Run(ctx, nil, "logs", IdentityName(a.id))
 		return res.Stderr
 	})

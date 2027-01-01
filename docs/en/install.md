@@ -20,7 +20,7 @@ Using [Windows](windows.md) or a [Mac](mac.md)? Follow the installer guide for y
   The first must name rootless. Guide: https://docs.docker.com/engine/security/rootless/
 - git, curl, sha256sum and tar.
 - 10 GiB of free disk space where Docker keeps its data, and the port 127.0.0.1:7421 free.
-- An account at Claude or ChatGPT, or an OpenCode key, and a browser.
+- An account at Claude or ChatGPT, an OpenCode key or a GitHub Copilot account, and a browser.
 - To have Underswell back after a reboot without signing in:
 
       loginctl enable-linger "$USER"
@@ -75,22 +75,58 @@ upgrade.
 
 ## 5. Your provider
 
-Choose **one** of these commands. Use `codex` for ChatGPT.
+Run **one or more** of these commands. Use `codex` for ChatGPT.
 
     underswell login claude
     underswell login codex
     underswell login opencode
+    underswell login copilot
 
 The first time, the provider's own command line is downloaded and checked (some minutes). Then
-its own sign-in runs: it shows an address that you open in your browser. The session stays in a Docker volume on
-your machine; Underswell never sees your password.
+the provider's sign-in runs. For Claude and ChatGPT it shows an address that you open in your browser. The session
+stays in a Docker volume on your machine; Underswell never sees your password. OpenCode and GitHub Copilot ask
+for a key or a token instead, as explained below.
 
 `underswell login opencode` asks for your OpenCode key: choose OpenCode in its list and paste the key there.
 Projects added with `--open` work with it as with Claude or Codex. To choose OpenCode's model, open
 **Operations**, **View assignments** in the web console, set the provider and the model
 (`opencode/claude-sonnet-5-5`) of each role, and save.
 
-Underswell uses two providers at most. With Claude and Codex both connected, OpenCode is left out.
+### GitHub Copilot
+
+`underswell login copilot` does not open a sign-in page. It asks you to paste a token, in the terminal:
+
+1. On GitHub, open `github.com/settings/personal-access-tokens/new`. You need a fine-grained token of your
+   personal account.
+2. **Resource owner:** your own account. With an organisation, the permission is not there.
+3. Open the tab **Account**, choose **Add permissions**, then **Copilot Requests**. Add nothing else.
+4. Paste the token and press Enter. It is not shown.
+
+Then Underswell asks Copilot one short question, to check the token. It costs a small part of a credit. The token
+stays in a Docker volume on your machine.
+
+- A free plan works with the automatic choice only (`copilot/auto`). A model by its name needs a paid plan.
+- On personal plans GitHub may train on what you send, unless you switch it off: github.com, **Settings**,
+  **Copilot**, **Features**.
+
+### Several providers
+
+All the providers that you signed in work at the same time. To choose which provider and model each role uses,
+open **Operations**, **View assignments** in the web console. `underswell status` shows which providers are connected.
+
+After a sign-in whose check did not pass, `underswell upgrade` stops, changes nothing and asks for that sign-in again.
+
+### Your own list of models
+
+In the web console you can keep your own list of models. You need a project and a signed-in provider.
+
+- **Add a name.** Underswell first asks the provider one short question with that model. The name is kept only if
+  the model answers. This uses a little of your plan.
+- **Names.** Write the full name. OpenCode names start with `opencode/` and Copilot names with `copilot/`.
+  Short words such as `auto` or `latest` are refused; the exception is `copilot/auto`.
+- **Manage.** You can give a model a nickname or remove it. A model that is in use cannot be removed.
+
+Each provider has its own default model.
 
 ## 6. Your project
 
@@ -122,7 +158,7 @@ A second installation on the same computer (another account) needs another port 
 
 ## Status, stop, sync
 
-    underswell status            what runs, the providers, the project, and the next step
+    underswell status            what runs, the providers, the projects, and the next step
     underswell down              stops; removes nothing
     underswell up                starts again
     underswell project sync      brings the commits of your folder into Underswell's copy
@@ -133,7 +169,16 @@ A change you approve and land is brought to your folder by itself, by fast-forwa
 
 ## Upgrade and go back
 
-Run the newer release's install command first. Replace `VERSION` with the version you want.
+From 0.60 on, one command upgrades to the newest published version:
+
+    underswell upgrade
+
+It looks for the newest release, downloads it, refuses a file whose SHA-256 is not the listed one, and upgrades.
+It does not ask before it starts. If you already have the newest one, it says so. Run it as the account that
+installed Underswell, not as root.
+
+To go to a version of your choice, or to leave 0.59 or older, run the newer release's install command first.
+Replace `VERSION` with the version you want, such as `v0.60.0`.
 Run the check first and review the result before you upgrade.
 
     underswell upgrade --check VERSION
@@ -142,7 +187,7 @@ Run the check first and review the result before you upgrade.
 The check only downloads and builds what it needs. The upgrade gives a running task up to 540 seconds
 to finish, stops the application, makes a backup, updates the database, switches the command to the new
 version and starts the application again. If the upgrade stops, follow the instructions on screen.
-Run `underswell upgrade` without a version to resume.
+Run `underswell upgrade` without a version to resume an upgrade that stopped.
 
 To return to the previous release, run the following command.
 
@@ -162,7 +207,7 @@ rollback proceeds and the database loses the record of that Land. The commit sta
 | STOP port | Stop the program on that port (`ss -ltnp` names it), or choose another with `underswell port PORT`. |
 | STOP disk | Free space: at least 10 GiB. |
 | warn linger | `loginctl enable-linger "$USER"` |
-| no provider is connected | `underswell login claude`, `underswell login codex` or `underswell login opencode` |
+| no provider is connected | `underswell login claude`, `underswell login codex`, `underswell login opencode` or `underswell login copilot` |
 
 ## Clean start: remove it
 
@@ -190,6 +235,7 @@ about to remove, and goes on only when you type yes. It stops at the first comma
         have=" $(docker volume ls -q | tr '\n' ' ') "
         for volume in $(echo "uw-secrets uw-pgsecret uw-pgdata uw-backups uw-claude-session uw-codex-session
           uw-claude-session-2 uw-codex-session-2 uw-opencode-session uw-opencode-session-2
+          uw-copilot-session uw-copilot-session-2
           uw-machines uw-source-secrets uw-project-NAME-repository uw-upgrades"); do
           case "$have" in *" $volume "*)
             made=$(docker volume inspect --format '{{.CreatedAt}}' "$volume")

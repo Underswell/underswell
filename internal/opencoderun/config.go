@@ -67,7 +67,7 @@ func OpenConfig(model string) ([]byte, error) { return encode(model, openConfig)
 func Config(model string) ([]byte, error) { return encode(model, config) }
 
 func encode(model string, of func(string) map[string]any) ([]byte, error) {
-	if err := models.ValidateOpenCode(model); err != nil {
+	if err := models.ValidateName("opencode", model); err != nil {
 		return nil, err
 	}
 	b, err := json.MarshalIndent(of(model), "", "  ")

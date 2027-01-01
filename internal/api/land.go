@@ -98,7 +98,7 @@ func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal)
 		switch {
 		case res.Outcome == "refused": // asked again too: nothing was ever landed
 			outcome = did.Refused
-		case again:
+		case again, res.AlreadyThere: // found made: nothing was landed by this request
 			outcome = did.Already
 		}
 		tell(w, outcome, did.DecisionThing, id)

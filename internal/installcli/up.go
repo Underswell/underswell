@@ -27,7 +27,11 @@ func up(ctx context.Context, std IO, env Env) error {
 	if err != nil {
 		return err
 	}
-	if env.Images, err = withSessions(env.Images, env.StateDir); err != nil {
+	look := chooseRuntimes
+	if !registered { // no project: nobody serves, and the page's own checks judge its container
+		look = startTable
+	}
+	if env.Images, err = look(ctx, std, env); err != nil {
 		return err
 	}
 	if err := ensureImages(ctx, std, env); err != nil {

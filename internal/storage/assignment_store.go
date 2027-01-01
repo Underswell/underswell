@@ -9,6 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jackc/pgx/v5"
+
 	"underswell/internal/models"
 )
 
@@ -36,6 +38,8 @@ type AssignmentRevision struct {
 	PrevID            int64
 	Entries           []models.Entry
 	AccountID, Reason string
+	General           string        // the model the person chose for everything, "" when not said
+	Unit              *models.Entry // the unit's own choice (no product, role), in use while none is stored
 }
 
 // AssignmentWriter is the one port that writes revisions (uw_ledger): one INSERT, so one implicit
@@ -54,7 +58,7 @@ func assignmentError(err error) error {
 	case sqlState == "UW011" && (pgMessage(err) == notOwnerText || pgMessage(err) == notLatestText),
 		sqlState == "23505" && (constraint == "model_assignment_revisions_one_successor" || constraint == "model_assignment_revisions_one_first"):
 		return fmt.Errorf("%w: %v", ErrAssignmentMoved, pgMessage(err))
-	case sqlState == "UW011" || sqlState == "23514" || sqlState == "23503" || sqlState == "22P02":
+	case sqlState == "UW011" || sqlState == "UW038" || sqlState == "23514" || sqlState == "23503" || sqlState == "22P02":
 		return fmt.Errorf("%w: %v", ErrAssignmentRefused, pgMessage(err))
 	}
 	return fmt.Errorf("store model assignment: %w", err)
@@ -81,7 +85,17 @@ func assignmentText(entries []models.Entry) (string, error) {
 // Store checks r against the product set's keys in Go, then stores it with the digest of
 // models.Digest, or gives ErrAssignmentMoved or ErrAssignmentRefused. The trigger checks again.
 func (w *AssignmentWriter) Store(ctx context.Context, r AssignmentRevision, keys []models.Key) error {
-	if err := models.ValidateAssignment(r.Entries, keys); err != nil {
+	before, err := w.entriesOf(ctx, r.PrevID)
+	if err != nil {
+		return err
+	}
+	unit := ""
+	if r.PrevID == 0 && r.Unit != nil { // the first save carries the unit's choice
+		before = models.EveryKey(*r.Unit, keys)
+		b, _ := json.Marshal(map[string]string{"runtime": r.Unit.Runtime, "model": r.Unit.Model, "effort": r.Unit.Effort})
+		unit = string(b)
+	}
+	if err := models.ValidateAssignment(r.Entries, keys, before...); err != nil {
 		return fmt.Errorf("%w: %v", ErrAssignmentRefused, err)
 	}
 	text, err := assignmentText(r.Entries)
@@ -92,8 +106,27 @@ func (w *AssignmentWriter) Store(ctx context.Context, r AssignmentRevision, keys
 	if r.PrevID != 0 {
 		prev = &r.PrevID
 	}
-	_, err = w.pool.Exec(ctx,
-		"INSERT INTO model_assignment_revisions (prev_id, entries, digest, account_id, reason) VALUES ($1, $2::jsonb, $3, $4, $5)",
-		prev, text, models.Digest(r.Entries), r.AccountID, r.Reason)
+	err = pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config('uw.unit_choice', $1, true)", unit); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx,
+			"INSERT INTO model_assignment_revisions (prev_id, entries, digest, account_id, reason, general) VALUES ($1, $2::jsonb, $3, $4, $5, NULLIF($6, ''))",
+			prev, text, models.Digest(r.Entries), r.AccountID, r.Reason, r.General)
+		return err
+	})
 	return assignmentError(err)
+}
+
+// entriesOf is the entries of revision id, none for 0 or for an id with no revision.
+func (w *AssignmentWriter) entriesOf(ctx context.Context, id int64) ([]models.Entry, error) {
+	var entries []models.Entry
+	if id == 0 {
+		return nil, nil
+	}
+	err := w.pool.QueryRow(ctx, "SELECT entries FROM model_assignment_revisions WHERE id = $1", id).Scan(&entries)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("read the revision before: %w", err)
+	}
+	return entries, nil
 }

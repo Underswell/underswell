@@ -10,7 +10,7 @@ Instalará Underswell desde PowerShell y trabajará en el navegador. El subsiste
 - Windows 11, o Windows 10 versión 22H2, en una computadora Intel o AMD de 64 bits.
 - 8 GB de memoria (mejor 16 GB) y 20 GB libres en el disco.
 - Permiso para instalar programas: Windows pide un administrador una vez.
-- Una cuenta de Claude o de ChatGPT, o una clave de OpenCode.
+- Una cuenta de Claude o de ChatGPT, una clave de OpenCode o una cuenta de GitHub Copilot.
 
 ## 1. Instalar
 
@@ -40,6 +40,8 @@ Elija el comando de inicio de sesión de su proveedor. Para Claude, ejecute el s
     underswell login claude
 
 Para ChatGPT, ejecute `underswell login codex`. Para OpenCode, ejecute `underswell login opencode`.
+Para GitHub Copilot, ejecute `underswell login copilot`: le pide pegar un token. Vea
+[GitHub Copilot](install.md#github-copilot).
 Abra en el navegador la dirección que muestra `login` y siga las instrucciones.
 
 ## 3. Su proyecto
@@ -60,6 +62,7 @@ Abra el enlace **Underswell** del escritorio, o la dirección que el instalador 
 
 - Para actualizar, ejecute otra vez la línea del paso 1. Coloca la versión nueva al lado de la suya y, al final,
   dice qué escribir: `underswell upgrade VERSION`.
+- Cuando ya tenga la 0.60, basta con `underswell upgrade` para pasar a la versión más nueva.
 - Después de reiniciar, entre a Windows y espere unos dos minutos: Underswell vuelve solo.
 - Funciona mientras la sesión de Windows esté abierta.
 - Cada vez que se ejecuta, el instalador vuelve a escribir sus archivos: los cambios que usted les haga se pierden.

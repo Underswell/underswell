@@ -13,6 +13,8 @@ func (o Options) RuntimeName() string {
 		return "codex"
 	case engine.OpenCode:
 		return "opencode"
+	case engine.Copilot:
+		return "copilot"
 	}
 	return ""
 }
@@ -21,8 +23,8 @@ func (o Options) RuntimeName() string {
 // extra one when the flags configure it.
 func (o Options) RuntimeNames() []string {
 	names := []string{o.RuntimeName()}
-	if o.ExtraRuntime != nil {
-		names = append(names, o.ExtraRuntime.Name())
+	for _, x := range o.Extras() {
+		names = append(names, x.Runtime.Name())
 	}
 	return names
 }

@@ -7,11 +7,10 @@ import (
 	"strconv"
 )
 
-// upgrade is underswell upgrade VERSION, and underswell upgrade alone, which resumes the open one.
-// The release's own command runs it, holding the lock: plan and verify change nothing; the journal
-// opens only after them, and every later phase is entered, run and finished in order. A resumed run
-// enters again the phase it had entered: every step can be made again, and the facts on the machine
-// win over the journal.
+// upgrade is underswell upgrade VERSION, and underswell upgrade alone, which resumes the open one or else goes to the
+// newest published release. The release's own command runs it, holding the lock: plan and verify change nothing; the
+// journal opens only after them, and every later phase is entered, run and finished in order. A resumed run enters
+// again the phase it had entered: every step can be made again, and the facts on the machine win over the journal.
 func upgrade(ctx context.Context, std IO, env Env, c Command) error {
 	j, open, err := LoadJournal(env.StateDir)
 	if err != nil {
@@ -25,8 +24,6 @@ func upgrade(ctx context.Context, std IO, env Env, c Command) error {
 		return errors.New(j.openLine() + ": underswell upgrade resumes it")
 	case open:
 		target = j.To
-	case target == "":
-		return errors.New("no upgrade is open: underswell upgrade VERSION")
 	}
 	if !open {
 		_, registered, err := LoadRegistration(env.StateDir)
@@ -39,6 +36,11 @@ func upgrade(ctx context.Context, std IO, env Env, c Command) error {
 			} else if !some {
 				return errors.New(projectlessRefusal)
 			}
+		}
+	}
+	if target == "" { // no version and nothing open: the newest published release, fetched first (design B1)
+		if target, err = fetchNewest(ctx, std, env); err != nil || target == "" {
+			return err
 		}
 	}
 	if handed, err := handToRelease(env, target, []string{"upgrade", target}); handed || err != nil {
@@ -70,7 +72,7 @@ func upgrade(ctx context.Context, std IO, env Env, c Command) error {
 		if some, err := hasOpenImages(ctx, env); err != nil {
 			return err
 		} else if !some {
-			return errors.New(projectlessRefusal)
+			return errors.New(projectlessLate(target))
 		}
 		return upgradeProjectless(ctx, std, env, target)
 	}
@@ -100,6 +102,9 @@ func upgrade(ctx context.Context, std IO, env Env, c Command) error {
 		}
 		if u.to, err = p.side(); err != nil {
 			return err
+		}
+		if err := u.takeUp(); err != nil {
+			return fmt.Errorf("STOP resume: %w; the upgrade stays open", err)
 		}
 	} else if err := u.open(); err != nil {
 		return err

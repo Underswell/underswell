@@ -24,7 +24,7 @@ func applyRequest(ctx context.Context, std IO, env Env, request wizard.Request) 
 		return refuseRequest(ctx, std, env, err)
 	}
 	// Read again under the lock: a login made while the wizard ran counts.
-	if env.Images, err = withSessions(env.Images, env.StateDir); err == nil {
+	if env.Images, err = chooseRuntimes(ctx, std, env); err == nil {
 		err = startDatabase(ctx, env)
 	}
 	if err == nil {

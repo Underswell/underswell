@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -18,6 +19,12 @@ const projectlessRefusal = "this installation has no registered project: an upgr
 
 // listedContainer is the whole answer of a listing that names one container or none, by its full ID.
 var listedContainer = regexp.MustCompile("^(?:[0-9a-f]{64}\n?)?$")
+
+// projectlessLate is projectlessRefusal at the look under the lock: by then the console may have been prepared.
+func projectlessLate(v string) string {
+	return strings.Replace(projectlessRefusal, "nothing was changed",
+		"at most the console of "+v+" was prepared, not taken into use, and nothing else was changed", 1)
+}
 
 // hasOpenImages says whether the daemon shows an open project; a daemon that does not answer is an error, not none.
 func hasOpenImages(ctx context.Context, env Env) (bool, error) {
@@ -63,6 +70,10 @@ func upgradeProjectless(ctx context.Context, std IO, env Env, target string) (er
 	defer unlock()
 	env.unlockWizard = unlock
 	env.locked = true // upgrade holds the lock
+	// Everything that up will ask of the machine is asked before the page stops and the database is migrated.
+	if err := reportPreflight(std.Stdout, Preflight(ctx, env)); err != nil {
+		return fmt.Errorf("%w; the installation was not changed", err)
+	}
 	// No project is registered here, so an application that the daemon has is the console's page, or one this state
 	// folder does not know.
 	apps, err := must(ctx, env.Runner, "look for an application", docker("ps", "--all", "--no-trunc", "--quiet", "--filter=name=^/?"+appContainer+"$"))
@@ -93,6 +104,22 @@ func upgradeProjectless(ctx context.Context, std IO, env Env, target string) (er
 		return fmt.Errorf("the database is at %d, which is newer than the %d of this release: nothing was changed; "+
 			"next: underswell upgrade to the release that migrated it, or to a newer one", u.n, schema)
 	}
+	// The sign-ins are read and the runtimes chosen before the page stops: one that does not read stops nothing.
+	chosen, err := chooseRuntimes(ctx, std, env)
+	if err != nil {
+		return err
+	}
+	for _, image := range env.Images.table() {
+		if err := ensureImage(ctx, env, image); err != nil {
+			return err
+		}
+	}
+	// The identities are checked whole, as in the normal upgrade, before the page stops and the database is migrated:
+	// the identity images of this release, with its bridge, are built and each sign-in is checked in them.
+	ids := &upgradeRun{ctx: ctx, std: std, env: env, facts: map[string]string{}}
+	if err := ids.identities(); err != nil {
+		return fmt.Errorf("%w; the installation was not changed; next: underswell upgrade %s again", err, target)
+	}
 	// The page must not hold the database while it is migrated; up starts it again, of this release.
 	if page != "" {
 		if _, err := must(ctx, env.Runner, "stop the console's page", docker("stop", "-t", stopGrace, page)); err != nil {
@@ -107,24 +134,14 @@ func upgradeProjectless(ctx context.Context, std IO, env Env, target string) (er
 	}()
 	fmt.Fprintln(std.Stdout, "warning: there is no way back after this upgrade: this installation has no registered project, "+
 		"and underswell rollback of it is not supported")
-	for _, image := range env.Images.table() {
-		if err := ensureImage(ctx, env, image); err != nil {
-			return err
-		}
-	}
 	if err := u.projectlessForm(target); err != nil {
 		return err
 	}
-	// As the normal upgrade: the identity images of this release, with its bridge, are built and recorded.
-	if err := u.identities(); err != nil {
+	maps.Copy(u.facts, ids.facts) // projectlessForm may have taken the facts of an earlier run
+	if err := saveIdentities(ctx, env, u.facts); err != nil {
 		return err
 	}
-	if err := saveIdentities(env, u.facts); err != nil {
-		return err
-	}
-	if env.Images, err = withSessions(env.Images, env.StateDir); err != nil {
-		return err
-	}
+	env.Images = u.built(chosen)
 	if err := ensureImages(ctx, std, env); err != nil {
 		return err
 	}

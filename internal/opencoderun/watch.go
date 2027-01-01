@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 
 	"underswell/internal/bridgetools"
 	"underswell/internal/models"
@@ -46,7 +47,7 @@ func OpenWatch(r io.Reader, model string, kill func(streamwatch.Violation)) (str
 }
 
 func watch(r io.Reader, model string, tools []string, kill func(streamwatch.Violation)) (streamwatch.Verdict, error) {
-	if err := models.ValidateOpenCode(model); err != nil {
+	if err := models.ValidateName("opencode", model); err != nil {
 		return streamwatch.Verdict{}, err
 	}
 	w := &watcher{tools: tools}
@@ -64,7 +65,7 @@ func watch(r io.Reader, model string, tools []string, kill func(streamwatch.Viol
 			viol = &streamwatch.Violation{Reason: "event-too-large", Detail: fmt.Sprintf("an event is over %d bytes", streamwatch.MaxEvent),
 				Event: json.RawMessage(`"(over the cap)"`)}
 		}
-		if viol != nil {
+		if viol != nil && streamwatch.Stops(r, *viol) {
 			w.v.Violation = viol
 			kill(*viol)
 			return w.v, nil
@@ -120,7 +121,7 @@ func (w *watcher) event(line []byte) *streamwatch.Violation {
 	if err := json.Unmarshal(line, &ev); err != nil {
 		return violation("unparseable-event", line, "the event's fields are not the measured ones: %v", err)
 	}
-	if !w.v.Started && ev.Type != "step_start" {
+	if !w.v.Started && ev.Type != "step_start" && !startupError(ev) {
 		return violation("event-before-start", line, "a %s event came before the first step_start", ev.Type)
 	}
 	switch ev.Type {
@@ -179,10 +180,54 @@ func (w *watcher) event(line []byte) *streamwatch.Violation {
 		case "tool-calls":
 			w.v.Result = nil
 		default:
-			return violation("step-failed", line, "step %d finished with reason %q", w.steps, truncate(p.Reason))
+			if twice(line) {
+				return violation("duplicate-field", line, "step %d finished with a field given twice", w.steps)
+			}
+			v := violation("step-failed", line, "step %d finished with reason %q", w.steps, truncate(p.Reason))
+			v.Finish = p.Reason
+			return v
 		}
 	}
 	return nil
+}
+
+// startupError says whether ev is the CLI's error in the form of the one measured before any step.
+func startupError(ev event) bool {
+	var e struct {
+		Name string
+		Data map[string]any
+	}
+	return ev.Type == "error" && json.Unmarshal(ev.Error, &e) == nil && e.Name != "" && e.Data != nil
+}
+
+// twice says whether an object of the line gives a field twice, its case aside, as the decoder sets it.
+func twice(line []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(line))
+	var value func() bool
+	value = func() bool {
+		t, err := dec.Token()
+		d, ok := t.(json.Delim)
+		if err != nil || !ok {
+			return false
+		}
+		seen := map[string]bool{}
+		for dec.More() {
+			if d == '{' {
+				k, _ := dec.Token()
+				name := strings.ToLower(fmt.Sprint(k))
+				if seen[name] {
+					return true
+				}
+				seen[name] = true
+			}
+			if value() {
+				return true
+			}
+		}
+		_, _ = dec.Token()
+		return false
+	}
+	return value()
 }
 
 func orNull(b json.RawMessage) json.RawMessage {

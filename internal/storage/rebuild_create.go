@@ -3,17 +3,30 @@ package storage
 import (
 	"context"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // CreateRebuildAndOpenAttempt writes the rebuild task, its record and its attempt (no model selection, on the
 // task's slot) in one transaction, in that order: the record's trigger reads the task, and refuses a task that
 // already has an attempt. Any refusal leaves no row.
 func (s *EngineStore) CreateRebuildAndOpenAttempt(ctx context.Context, r NewRebuild, engineInstance string) (taskID, attemptID string, err error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return "", "", fmt.Errorf("begin: %w", err)
+	var inside error
+	err = s.binding(ctx, func(tx pgx.Tx) error {
+		taskID, attemptID, inside = createRebuild(ctx, tx, r, engineInstance)
+		return inside
+	})
+	if inside != nil {
+		return "", "", inside
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	if err != nil {
+		return "", "", createOpenError(err)
+	}
+	return taskID, attemptID, nil
+}
+
+// createRebuild is the rebuild's three inserts inside tx.
+func createRebuild(ctx context.Context, tx pgx.Tx, r NewRebuild, engineInstance string) (taskID, attemptID string, err error) {
 	t := r.Task
 	err = tx.QueryRow(ctx,
 		"INSERT INTO tasks (project, base_commit, instruction, created_by, target_repository, target_ref, product_input, model_assignment_id, model_assignment_digest) "+
@@ -31,9 +44,6 @@ func (s *EngineStore) CreateRebuildAndOpenAttempt(ctx context.Context, r NewRebu
 	err = tx.QueryRow(ctx, "INSERT INTO attempt_runs (task_id, engine_instance, phase, slot) VALUES ($1, $2, 'starting', $3::smallint) RETURNING id::text",
 		taskID, engineInstance, slotOf(t.Slot)).Scan(&attemptID)
 	if err != nil {
-		return "", "", createOpenError(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return "", "", createOpenError(err)
 	}
 	return taskID, attemptID, nil

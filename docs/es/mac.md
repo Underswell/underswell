@@ -11,7 +11,7 @@ entorno Linux propio en su Mac. No hace falta tener experiencia con Linux.
 
 - Una Mac con chip de Apple (M1 o posterior) y macOS 13 o posterior.
 - 8 GB de memoria (mejor 16 GB) y 20 GB libres en el disco.
-- Una cuenta de Claude o de ChatGPT, o una clave de OpenCode.
+- Una cuenta de Claude o de ChatGPT, una clave de OpenCode o una cuenta de GitHub Copilot.
 
 ## 1. Instalar
 
@@ -40,6 +40,8 @@ Elija el comando de inicio de sesión de su proveedor. Para Claude, ejecute el s
     underswell login claude
 
 Para ChatGPT, ejecute `underswell login codex`. Para OpenCode, ejecute `underswell login opencode`.
+Para GitHub Copilot, ejecute `underswell login copilot`: le pide pegar un token. Vea
+[GitHub Copilot](install.md#github-copilot).
 Abra en el navegador la dirección que muestra `login` y siga las instrucciones.
 
 ## 3. Su proyecto
@@ -63,6 +65,7 @@ es `underswell`, con la contraseña del paso 2.
 
 - Para actualizar, ejecute otra vez la línea del paso 1. Coloca la versión nueva al lado de la suya y, al final,
   dice qué escribir: `underswell upgrade VERSION`.
+- Cuando ya tenga la 0.60, basta con `underswell upgrade` para pasar a la versión más nueva.
 - Después de reiniciar, entre en su sesión y espere unos dos minutos: Underswell vuelve solo.
 - En el disco habitual de la Mac `Case.txt` y `case.txt` son el mismo archivo: un proyecto con los dos muestra uno.
 

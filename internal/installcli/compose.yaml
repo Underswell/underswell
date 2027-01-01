@@ -120,6 +120,9 @@ services:
       - --extra-identity-image=@EXTRA_IDENTITY@
       - --extra-proxy-image=@EXTRA_PROXY@
       # extra-end
+      # signed-begin
+      - --signed-in=@SIGNED_IN@
+      # signed-end
       # console-begin
       - --console-bundle-dir=/srv/underswell/console
       - --console-bundle-digest=@CONSOLE_DIGEST@

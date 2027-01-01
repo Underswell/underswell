@@ -197,6 +197,9 @@ func openSwitch(ctx context.Context, std IO, env Env, project Registration) erro
 	if old, found, err = LoadRegistration(env.StateDir); err != nil {
 		return err
 	}
+	if env.Images, err = chooseRuntimes(ctx, std, env); err != nil {
+		return err
+	}
 	if found && old.Name != project.Name {
 		if err := keepAside(env, old); err != nil {
 			return err

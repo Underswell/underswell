@@ -300,14 +300,14 @@ var prefixes = []struct{ prefix, who string }{
 }
 
 // speaker is the start of an entry of the form that begins at openimage.FormMark.
-var speaker = regexp.MustCompile(`^(the user(?: ([a-z0-9._-]{1,64}|@host))?|the agent asks|the agent|Underswell's repeat|Underswell's notice):(?: |$)`)
+var speaker = openimage.FormSpeaker
 
 // parse reads a conversation: a line that begins with who speaks starts an entry, every other line goes on with it.
 // Up to the first openimage.FormMark the lines are read as earlier releases wrote them, where nobody is ever named;
 // after it by the form that names the user and moves the further lines of an entry in by two spaces.
 func parse(talk string) []Entry {
 	entries := []Entry{}
-	marked := false
+	marked, bare := false, false // bare: a head of Underswell's with no words, whose line's end is its own
 next:
 	for _, line := range strings.Split(strings.TrimRight(talk, "\n"), "\n") {
 		if line == openimage.FormMark {
@@ -322,7 +322,7 @@ next:
 				}
 			}
 		} else if m := speaker.FindStringSubmatch(line); m != nil {
-			e := Entry{Who: User, Text: strings.TrimSpace(line[len(m[0]):]), By: m[2]}
+			e := Entry{Who: User, Text: line[len(m[0]):], By: m[2]} // the user's first spaces are the user's
 			switch m[1] {
 			case "the agent asks":
 				e.Who = Question
@@ -331,14 +331,16 @@ next:
 			case openimage.UnderswellsRepeat, openimage.UnderswellsNotice:
 				e.Who = Underswell
 			}
-			entries = append(entries, e)
+			entries, bare = append(entries, e), e.Who == Underswell && e.Text == ""
 			continue
 		} else {
 			line = strings.TrimPrefix(line, "  ")
 		}
 		switch n := len(entries); {
+		case n > 0 && marked && !bare: // the blank lines of an entry are its own
+			entries[n-1].Text += "\n" + line
 		case n > 0:
-			entries[n-1].Text = strings.TrimPrefix(entries[n-1].Text+"\n"+line, "\n")
+			entries[n-1].Text, bare = strings.TrimPrefix(entries[n-1].Text+"\n"+line, "\n"), false
 		case line != "":
 			entries = append(entries, Entry{Who: Underswell, Text: line})
 		}
@@ -367,7 +369,7 @@ func (s *Service) read(ctx context.Context, name string, images []openimage.Imag
 	}
 	held := func(id string) bool { return slices.Contains(told, id) }
 	for _, m := range waiting {
-		if !held(m.ID) && !slices.Contains(j.said, m.ID) {
+		if m.Kept() || !held(m.ID) && !slices.Contains(j.said, m.ID) {
 			c.Waiting, c.WaitingBy = append(c.Waiting, m.Words), append(c.WaitingBy, m.By)
 		}
 	}
@@ -621,6 +623,10 @@ func (s *Service) next(ctx context.Context, name string) error {
 	}
 	waiting, err := s.pending(ctx, name)
 	if err != nil || len(waiting) == 0 {
+		return err
+	}
+	// The job that ended just now may have held what waits, after the caller looked.
+	if held, err := openimage.Held(ctx, s.Docker.Output, spec.Name); err != nil || held {
 		return err
 	}
 	words, taken := openimage.Join(waiting)

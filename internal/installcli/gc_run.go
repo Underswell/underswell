@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"underswell/internal/openimage"
 )
 
 // gcName is an object as the lines show it: an image id without its algorithm, cut to twelve digits.
@@ -43,6 +45,9 @@ func gcRun(ctx context.Context, std IO, env Env, opt GCOptions) error {
 	}
 	for _, app := range in.Apps {
 		fmt.Fprintf(std.Stdout, "kept application %s: never removed here%s", app, newline)
+	}
+	for _, r := range in.Refused { // the person decides: it holds the only copy of that work
+		fmt.Fprintf(std.Stdout, "kept work of a refused turn %s %s: never removed here; to look at it: docker cp %s:%s <folder>; to remove it: docker rm --force --volumes %s%s", r.Name, r.Size, r.ID, openimage.ProjectDir, r.ID, newline)
 	}
 	var freed uint64
 	failed := 0

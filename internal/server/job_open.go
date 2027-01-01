@@ -10,11 +10,13 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"underswell/internal/engine"
 	"underswell/internal/models"
 	"underswell/internal/opendiscover"
 	"underswell/internal/openimage"
+	talk "underswell/internal/openwords"
 	"underswell/internal/sandbox"
 	"underswell/internal/storage"
 )
@@ -75,13 +77,11 @@ func openJob(ctx context.Context, o Options, d openimage.Docker, out io.Writer) 
 	}
 	cfg := engine.Config{Docker: sandbox.CLI{}, Streamer: engine.DockerLogs{}, Checker: checker, Log: out,
 		Runtime: o.Runtime, IdentityImage: o.IdentityImage, ProxyImage: o.ProxyImage, Model: o.Model,
-		Instance: o.Instance, MaxTurns: o.MaxTurns}
-	if o.ExtraRuntime != nil {
-		cfg.Extra = []engine.RuntimeImages{{Runtime: o.ExtraRuntime, IdentityImage: o.ExtraIdentityImage, ProxyImage: o.ExtraProxyImage}}
-	}
+		Instance: o.Instance, MaxTurns: o.MaxTurns, Extra: o.Extras()}
 	eng := engine.OpenEngine(cfg)
-	agent := engine.OpenAgent{Engine: eng, Project: o.OpenJob, Entry: sounder, Words: new(string),
-		Usage: func(u json.RawMessage) { fmt.Fprintf(out, "model usage: %s\n", u) }, Live: liveLines(out)}
+	agent := jobAgent(o, eng, sounder)
+	agent.Usage = func(u json.RawMessage) { fmt.Fprintf(out, "model usage: %s\n", u) }
+	agent.Live = liveLines(out)
 	d.Folder = o.OpenFolder
 	words, err := openimage.ReadSaid(os.Getenv(openimage.SayEnv))
 	if err != nil {
@@ -96,9 +96,18 @@ var (
 	saveGit  = openimage.Docker.SaveGit
 )
 
+// jobAgent is the agent of this job's turns: it serves only who has signed in, as the server told the job.
+func jobAgent(o Options, eng *engine.Engine, sounder models.Entry) engine.OpenAgent {
+	return engine.OpenAgent{Engine: eng, Project: o.OpenJob, Entry: sounder, SignedIn: o.SignedIn, Words: new(string)}
+}
+
 // discoverOpen is piece C's loop from the project's newest image: one line for every step, then what
 // Underswell says of the result. A project that does not run is a result, not an error.
 func discoverOpen(ctx context.Context, d openimage.Docker, limits openimage.Limits, project, words, said string, agent opendiscover.Agent, out io.Writer) error {
+	if a, ok := agent.(engine.OpenAgent); ok { // what the turn says itself is in the person's language
+		a.Lang = talk.LanguageOf(words)
+		agent = a
+	}
 	if words == "" && said != "" {
 		return errors.New("this job was given messages without their words: nothing was done, and they wait")
 	}
@@ -132,6 +141,12 @@ func discoverOpen(ctx context.Context, d openimage.Docker, limits openimage.Limi
 		}
 	}
 	if len(ids) > 0 {
+		// Before any message is written as told: with no one to hear them they stay waiting.
+		if a, ok := agent.(interface{ Served() error }); ok {
+			if err := a.Served(); err != nil {
+				return fmt.Errorf("%w; what you said waits", err)
+			}
+		}
 		box = &telling{Box: box, docker: d, ids: ids}
 	}
 	found, err := discover(ctx, opendiscover.Config{
@@ -139,10 +154,22 @@ func discoverOpen(ctx context.Context, d openimage.Docker, limits openimage.Limi
 		Agent: agent, Container: container, RealServices: from.Real, Words: words, Machine: machine,
 		Say: func(step, _ string) { fmt.Fprintln(out, step) },
 	}, from.ID)
-	if errors.As(err, new(opendiscover.Unsaved)) {
+	var stuck opendiscover.Refusal
+	if errors.As(err, &stuck) && stuck.Failed != nil { // the next job would take that container for unfinished work
+		own, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		if held := openimage.HoldRefused(own, d.Output, openimage.JobName(d.Prefix, project), stuck.Container); held != nil {
+			return fmt.Errorf("%w What waits could not be kept back (%v): do not open the project before you have settled this.", err, held)
+		}
+		return fmt.Errorf("%w What waits does not start by itself: say what to do when you have settled this.", err)
+	}
+	if errors.As(err, new(opendiscover.Unsaved)) || errors.As(err, new(opendiscover.Refusal)) {
 		return err // also of a stopped job: the user must know where the work is
 	}
 	if ctx.Err() != nil {
+		for _, p := range found.Problems { // what could not be read or cleaned is told also after a stop
+			fmt.Fprintln(out, "an agent's turn did not end well:", p)
+		}
 		return fmt.Errorf("stopped before the end; to go on from the newest image: underswell project open %s", project)
 	}
 	if err != nil {
@@ -186,7 +213,14 @@ func notTold(ctx context.Context, d openimage.Docker, project, image, words stri
 	if err != nil {
 		return "", nil, err
 	}
-	rest := slices.DeleteFunc(waiting, func(m openimage.Message) bool { return held(m.ID) || !slices.Contains(ids, m.ID) })
+	var rest []openimage.Message
+	for _, m := range waiting {
+		// A notice stands in ids for the message that it is about.
+		notice := m.ID + openimage.NoticedMark
+		if !held(m.ID) && (slices.Contains(ids, m.ID) || slices.Contains(ids, notice) && !held(notice)) {
+			rest = append(rest, m)
+		}
+	}
 	words, taken := openimage.Join(rest)
 	left := []string{}
 	for _, m := range taken {

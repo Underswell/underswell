@@ -20,13 +20,17 @@ var codexDockerfile string
 //go:embed identity-opencode.Dockerfile
 var opencodeDockerfile string
 
+//go:embed identity-copilot.Dockerfile
+var copilotDockerfile string
+
 // pinMark is a name of the embedded text that was not replaced.
 var pinMark = regexp.MustCompile("@[A-Z0-9_]+@")
 
-// identityTag names the identity image a login builds: the vendor's version and the end of
-// the base's digest, so another pin or another base is another image.
+// identityTag names the identity image of this release on this machine by its build key: anything that
+// the build reads or is made from gives another tag.
 func identityTag(m Images, p provider) string {
-	return "uw-identity-" + p.Name + ":" + p.Version + "-" + m.Base[len(m.Base)-12:] + filesTag(p)
+	key, _ := identityKey(hostarch.Here, m, p) // identityImage refuses the error before it uses the tag
+	return "uw-identity-" + p.Name + ":" + key
 }
 
 // localBase is how a login names the base on this machine (I-20): a tag of the base's own name that
@@ -62,6 +66,11 @@ func dockerfileOn(arch hostarch.Arch, m Images, p provider) (string, error) {
 		text = codexDockerfile
 		if p.Name == "opencode" {
 			text, pin = opencodeDockerfile, opencode
+		}
+		if p.Name == "copilot" {
+			if text, pin = copilotDockerfile, copilotPin; arch == hostarch.ARM64 {
+				pin = copilotARM64Pin
+			}
 		}
 		sum, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(pin["NPM_INTEGRITY"], "sha512-"))
 		if err != nil || len(sum) != 64 {

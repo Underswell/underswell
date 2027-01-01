@@ -126,7 +126,7 @@ func restartWith(ctx context.Context, std IO, env Env) error {
 	if err != nil {
 		return err
 	}
-	if env.Images, err = withSessions(env.Images, env.StateDir); err != nil {
+	if env.Images, err = chooseRuntimes(ctx, std, env); err != nil {
 		return err
 	}
 	if err := startDatabase(ctx, env); err != nil {

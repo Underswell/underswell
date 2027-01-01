@@ -18,10 +18,10 @@ type Images struct {
 // Start is one of the project's containers with the tool server as its main process, with no network or with
 // the listed servers cut off. It stays when it stops: only Kill removes it, once an image holds its work. One
 // that an earlier job left is not touched here (openimage.Recover).
-func (b Images) Start(ctx context.Context, image, container string, n Network) error {
+func (b Images) Start(ctx context.Context, image, container string, n Network) (string, error) {
 	l := b.Limits
 	l.Offline, l.Serve, l.Keep = n.None, true, true
-	return b.Docker.Start(ctx, image, container, l, nil, n.Cut)
+	return b.Docker.Create(ctx, image, container, l, nil, n.Cut)
 }
 
 // Freeze keeps the container as the project's next image, which says whether the agent asks (openimage.LabelAsks).
@@ -38,6 +38,11 @@ func (b Images) Kill(ctx context.Context, container string) { b.Docker.Kill(ctx,
 
 func (b Images) Stop(ctx context.Context, container string) error {
 	return b.Docker.Halt(ctx, container)
+}
+
+// SetApart keeps the container of a refused turn under a name of its own.
+func (b Images) SetApart(ctx context.Context, id string) (openimage.Apart, error) {
+	return b.Docker.SetApart(ctx, id, b.Project)
 }
 
 // List is openimage's one reading of the servers to cut off.

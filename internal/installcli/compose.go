@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 
 	"underswell/internal/models"
@@ -34,7 +35,8 @@ var (
 // unitModel is the server's --model per runtime: the model a task runs on when no assignment
 // revision binds it. It is production's model for that runtime; without the flag the server would
 // take its runtime's first model, gpt-6-luna on codex.
-var unitModel = map[string]string{"codex": "gpt-6.1-sol", "claude": "claude-sonnet-5-5", "opencode": models.OpenCodeLadder()[0]}
+var unitModel = map[string]string{"codex": "gpt-6.1-sol", "claude": "claude-sonnet-5-5", "opencode": models.OpenCodeLadder()[0],
+	"copilot": models.CopilotLadder()[0]}
 
 // Compose renders the embedded composition without its comment lines: the same inputs give the same bytes. The server's
 // default image slot (--sandbox-image) is the table's uw-core image by digest, the same one it is given as
@@ -68,9 +70,14 @@ func render(m Images, socket string, project *Registration, wizard []string) (st
 			"@APP_IMAGE@", m.App, "@SOCKET@", socket, "@SECRETS@", secretsDir, "@BACKUPS@", backupsDir, "@SOURCES@", sourcesDir, "@MACHINES@", machinesDir,
 			"@PROJECT@", project.Name, "@PROJECT_VOLUME@", project.Volume(), "@PROJECT_REF@", project.Ref, "@FOLDER@", project.Folder, "@FOLDER@", project.Folder,
 			"@PROJECT_COMMIT@", project.BaseCommit, "@OPEN@", project.Open, "@RUNTIME@", m.primary().Name, "@MODEL@", model, "@SANDBOX_IMAGE@", m.serverSandbox(),
-			"@IDENTITY_IMAGE@", m.primary().Identity, "@PROXY_IMAGE@", m.primary().Proxy,
-			"@EXTRA_RUNTIME@", m.Extra.Name, "@EXTRA_IDENTITY@", m.Extra.Identity, "@EXTRA_PROXY@", m.Extra.Proxy)
+			"@IDENTITY_IMAGE@", m.primary().Identity, "@PROXY_IMAGE@", m.primary().Proxy)
 		pairs = append(pairs, limitPairs(m.Limits)...)
+		for _, name := range strings.FieldsFunc(m.Providers, func(r rune) bool { return r == ',' }) {
+			if providerNamed(name).Name == "" {
+				return "", errors.New("a signed-in provider is not known")
+			}
+		}
+		pairs = append(pairs, "@SIGNED_IN@", m.Providers)
 		if m.Console != "" && (!consolePattern.MatchString(m.Console) || !socketPattern.MatchString(m.ConsoleDir)) {
 			return "", errors.New("the console bundle is not a build with a plain absolute place")
 		}
@@ -85,14 +92,26 @@ func render(m Images, socket string, project *Registration, wizard []string) (st
 	}
 	var kept []string
 	inWizard := false
-	inApp, inExtra, inLimits, inConsole, inPins, inOpen := false, false, false, false, false, false
-	inQuiet := false
+	inApp, inLimits, inConsole, inPins, inOpen := false, false, false, false, false
+	extraAt := 0
+	inQuiet, inSigned := false, false
 	for _, line := range strings.Split(composeText, newline) {
 		switch mark := strings.TrimSpace(line); mark {
 		case "# app-begin", "# app-end":
 			inApp = mark == "# app-begin"
-		case "# extra-begin", "# extra-end":
-			inExtra = mark == "# extra-begin"
+		case "# extra-begin":
+			extraAt = len(kept)
+		case "# extra-end": // the block, once for each runtime beside the primary
+			block := slices.Clone(kept[extraAt:])
+			kept = kept[:extraAt]
+			for _, x := range m.extras() {
+				each := strings.NewReplacer("@EXTRA_RUNTIME@", x.Name, "@EXTRA_IDENTITY@", x.Identity, "@EXTRA_PROXY@", x.Proxy)
+				for _, line := range block {
+					kept = append(kept, each.Replace(line))
+				}
+			}
+		case "# signed-begin", "# signed-end":
+			inSigned = mark == "# signed-begin"
 		case "# open-begin", "# open-end":
 			inOpen = mark == "# open-begin"
 		case "# quiet-begin", "# quiet-end":
@@ -114,7 +133,7 @@ func render(m Images, socket string, project *Registration, wizard []string) (st
 			inWizard = inWizard || strings.HasPrefix(mark, "# wizard-begin")
 			inLimits = inLimits || strings.HasPrefix(mark, "# limits-begin")
 			inPins = inPins || strings.HasPrefix(mark, "# pins-begin")
-			if !comment && (!inWizard || wizard != nil) && (!inApp || project != nil) && (!inExtra || m.Extra.Name != "") && (!inLimits || m.Limits != "") && (!inConsole || m.Console != "") && (!inPins || m.Pins != "") && (!inOpen || project != nil && project.Open != "") && (!inQuiet || m.Quiet) {
+			if !comment && (!inWizard || wizard != nil) && (!inApp || project != nil) && (!inLimits || m.Limits != "") && (!inConsole || m.Console != "") && (!inPins || m.Pins != "") && (!inOpen || project != nil && project.Open != "") && (!inQuiet || m.Quiet) && (!inSigned || m.SessionsRead) {
 				kept = append(kept, line)
 			}
 		}

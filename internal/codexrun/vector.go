@@ -71,7 +71,7 @@ func VectorAt(model, effort string) ([]string, error) {
 }
 
 func vectorAt(model, effort, sentence, bridgeArgs string, openTools bool) ([]string, error) {
-	if err := models.ValidateCodexProduct(model); err != nil {
+	if err := models.ValidateName("codex", model); err != nil {
 		return nil, err
 	}
 	if effort != "medium" && effort != "high" {
@@ -83,7 +83,7 @@ func vectorAt(model, effort, sentence, bridgeArgs string, openTools bool) ([]str
 		v = append(v, "--disable", f)
 	}
 	for _, c := range []string{
-		`model_catalog_json="` + CatalogPath + `"`,
+		`model_catalog_json="` + catalogFor(model) + `"`,
 		`web_search="disabled"`,
 		"analytics.enabled=false",
 		"feedback.enabled=false",

@@ -87,7 +87,7 @@ const pageSilent = "it did not answer in 60 seconds; underswell status shows its
 // creates the account.
 var nextSteps = []string{
 	"  underswell up",
-	"  underswell login claude    # or codex, or opencode: one is enough",
+	"  underswell login claude    # or codex, opencode or copilot: one is enough",
 	"  underswell project add --open NAME FOLDER",
 }
 
@@ -202,10 +202,10 @@ func refreshPage(ctx context.Context, std IO, env Env) (started bool) {
 		if err := unfinishedUpgrade(env); err != nil {
 			return err
 		}
-		if env.Images, err = withSessions(env.Images, env.StateDir); err != nil {
+		if err := refuseForeignApp(ctx, env); err != nil {
 			return err
 		}
-		if err := refuseForeignApp(ctx, env); err != nil {
+		if env.Images, err = chooseRuntimes(ctx, std, env); err != nil {
 			return err
 		}
 		if err := startDatabase(ctx, env); err != nil {

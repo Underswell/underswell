@@ -72,20 +72,9 @@ func pendingMark(env Env, volume string) string {
 	return filepath.Join(env.StateDir, "prepare-"+volume+".pending")
 }
 
-// prepareIfPending finishes the preparation of a volume that an interrupted preparation left marked (see prepareSlotVolume),
-// whichever provider's volume it is and whoever made it; a volume with no mark is left as it is and no command runs.
-func prepareIfPending(ctx context.Context, env Env, volume string) error {
-	if _, err := os.Stat(pendingMark(env, volume)); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	return prepareSlotVolume(ctx, env, volume)
-}
-
-// prepareIfAbsent prepares a volume only when it is not there: docker would make a missing volume on its first use
-// owned by root, where the vendor's user cannot write its credential; a volume that is there is left as it is, unless
-// an earlier preparation was interrupted (see prepareSlotVolume): a volume made but not prepared is prepared by the next login.
+// prepareIfAbsent prepares a volume that is not there, is marked by an interrupted preparation (see prepareSlotVolume)
+// or holds nothing: docker makes a missing volume on its first use owned by root, where the vendor's user cannot write
+// its credential. A volume that holds something is left as it is.
 func prepareIfAbsent(ctx context.Context, env Env, volume string) error {
 	res, err := env.Runner.Run(ctx, docker("volume", "inspect", volume))
 	if err != nil {
@@ -94,7 +83,9 @@ func prepareIfAbsent(ctx context.Context, env Env, volume string) error {
 	mark := pendingMark(env, volume)
 	if res.Exit == 0 {
 		if _, err := os.Stat(mark); errors.Is(err, fs.ErrNotExist) {
-			return nil
+			if empty, err := volumeEmpty(ctx, env, volume); err != nil || !empty {
+				return err
+			}
 		} else if err != nil {
 			return err
 		}
@@ -102,4 +93,11 @@ func prepareIfAbsent(ctx context.Context, env Env, volume string) error {
 		return fmt.Errorf("docker volume inspect %s exited %d: %s", volume, res.Exit, lastLine(res.Stderr))
 	}
 	return prepareSlotVolume(ctx, env, volume)
+}
+
+// volumeEmpty looks into a volume that is there, read-only: whether it holds nothing. No answer is an error.
+func volumeEmpty(ctx context.Context, env Env, volume string) (bool, error) {
+	held, err := must(ctx, env.Runner, "look into the volume "+volume, docker("run", "--rm", "--network=none", "--entrypoint=sh",
+		"--volume="+volume+":/session:ro", env.Images.App, "-c", "ls -A /session"))
+	return err == nil && strings.TrimSpace(held.Stdout) == "", err
 }

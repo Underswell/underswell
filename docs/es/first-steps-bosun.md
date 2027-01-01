@@ -111,7 +111,7 @@ más corto y con una sola cosa.
 
 **"I got no answer for this message and its attempts are used up. Look at the sign-in and the limit of the role
 "sounder", then write again. Nothing was changed."** (Lo vimos en inglés.) La inteligencia artificial no contestó.
-Revise que su cuenta siga conectada (`underswell login claude`, `codex` u `opencode`) y que no haya llegado al límite
+Revise que su cuenta siga conectada (`underswell login claude`, `codex`, `opencode` o `copilot`) y que no haya llegado al límite
 de su plan. Después escriba otra vez.
 
 **"I see no record here of anything landed, so I can't tell you what landed last."** (En inglés.) No tiene el dato y

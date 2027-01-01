@@ -1,0 +1,17 @@
+# The GitHub Copilot CLI, pinned for the Copilot identity image (design of Copilot, section 2.4): the
+# linux x64 build of release 1.0.129. Checked on 2026-12-30 in both vendor channels:
+#   GitHub release v1.0.129 of github/copilot-cli, asset GITHUB_ASSET (GITHUB_ASSET_SHA256), member
+#     GITHUB_MEMBER;
+#   npm @github/copilot-linux-x64@NPM_VERSION (NPM_INTEGRITY equals the registry's dist.integrity),
+#     member NPM_MEMBER. The program of both is the same bytes (SHA256). The vendor's licence is the
+#     package's LICENSE.md, which goes into the image as it is.
+VERSION=1.0.129
+SHA256=d1eadd609a339dfd7131a677b375885dee1eeedf27fffe93c06a40d1db0a5bb3
+GITHUB_URL=https://github.com/github/copilot-cli/releases/download/v1.0.129/copilot-linux-x64.tar.gz
+GITHUB_ASSET=copilot-linux-x64.tar.gz
+GITHUB_ASSET_SHA256=b505a3226876543e5f24a20fe00916b80ece8d349a78e7ab6d37dcb368bddf87
+GITHUB_MEMBER=copilot
+NPM_VERSION=1.0.129
+NPM_URL=https://registry.npmjs.org/@github/copilot-linux-x64/-/copilot-linux-x64-1.0.129.tgz
+NPM_INTEGRITY=sha512-1LcDFLzfkcIRhGK4nyaPLaASjb28THwld+Q1ZLLihVL1ok1AjRk0y7BRzvVvaefQnd1nDTAybAuq/6/XGqw8Rw==
+NPM_MEMBER=package/copilot

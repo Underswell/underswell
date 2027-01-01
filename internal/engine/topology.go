@@ -164,6 +164,9 @@ func (e *Engine) startIdentity(ctx context.Context, a *attempt) error {
 	if a.joined != "" { // the socket is in the project container's own volume
 		args = joinedArgs(args, a.sb.SockVolume, a.joined)
 	}
+	if a.turn { // a turn of a project can be cut and still read to its end
+		args[len(args)-1] = turnScript(args[len(args)-1])
+	}
 	if _, err = e.create(ctx, a, "container", IdentityName(a.id), args...); err == nil && a.prod.Open {
 		err = e.givePrompt(ctx, a) // here for a turn and for an attempt alike: its script waits for it
 	}

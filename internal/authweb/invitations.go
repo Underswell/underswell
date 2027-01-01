@@ -49,7 +49,12 @@ func (h *handler) invite(w http.ResponseWriter, r *http.Request, p auth.Principa
 	if !h.reentered(w, r, p, body.Password) {
 		return
 	}
-	link, err := h.svc.Invite(r.Context(), p, body.Username, body.Email, h.mailForLink(r.Context()))
+	ready := h.mailForLink(r.Context())
+	if body.Email != "" && h.noPage(ready) {
+		refuse(w, http.StatusConflict, unopened)
+		return
+	}
+	link, err := h.svc.Invite(r.Context(), p, body.Username, body.Email, ready)
 	h.madeInvitation(w, r, p, link, err)
 }
 
@@ -76,7 +81,22 @@ func (h *handler) reinvite(w http.ResponseWriter, r *http.Request, p auth.Princi
 	if !h.reentered(w, r, p, body.Password) {
 		return
 	}
-	link, err := h.svc.Reinvite(r.Context(), p, id, h.mailForLink(r.Context()))
+	ready := h.mailForLink(r.Context())
+	if h.noPage(ready) {
+		// only one with an address would be mailed: its address never changes, so what is read here holds
+		_, waiting, err := h.svc.People(r.Context(), p)
+		if err != nil {
+			h.failed(w, r, err)
+			return
+		}
+		for _, v := range waiting {
+			if v.ID == id && v.Email != "" {
+				refuse(w, http.StatusConflict, unopened)
+				return
+			}
+		}
+	}
+	link, err := h.svc.Reinvite(r.Context(), p, id, ready)
 	h.madeInvitation(w, r, p, link, err)
 }
 

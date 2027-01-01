@@ -17,8 +17,8 @@ import (
 // Store is the service's port on uw_engine (storage.VesselStore).
 type Store interface {
 	CreateJob(ctx context.Context, j storage.VesselJob) error
-	Cancel(ctx context.Context, executionID string) (string, error)
-	Abandon(ctx context.Context, executionID, reason string) error
+	CancelJob(ctx context.Context, executionID string) (state, job string, err error)
+	AbandonJob(ctx context.Context, executionID, reason string) (job string, err error)
 }
 
 // Phases reads a task's settled phases (storage.SettledReader, on uw_reader).
@@ -59,14 +59,14 @@ func newID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-// Cancel is a person's cancel of an execution.
-func (s *Service) Cancel(ctx context.Context, executionID string) (string, error) {
-	return s.Store.Cancel(ctx, executionID)
+// CancelJob is a person's cancel of an execution; it also gives the execution's job.
+func (s *Service) CancelJob(ctx context.Context, executionID string) (string, string, error) {
+	return s.Store.CancelJob(ctx, executionID)
 }
 
-// Abandon is a person's abandon of an execution, with its reason.
-func (s *Service) Abandon(ctx context.Context, executionID, reason string) error {
-	return s.Store.Abandon(ctx, executionID, reason)
+// AbandonJob is a person's abandon of an execution, with its reason; it also gives the execution's job.
+func (s *Service) AbandonJob(ctx context.Context, executionID, reason string) (string, error) {
+	return s.Store.AbandonJob(ctx, executionID, reason)
 }
 
 // Interpret is a settled job's product reading, or nil when its product has none.

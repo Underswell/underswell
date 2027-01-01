@@ -3,11 +3,11 @@ package installcli
 import (
 	"archive/tar"
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"strings"
 	"time"
 
+	"underswell/internal/copilotrun"
+	"underswell/internal/hostarch"
 	"underswell/internal/models"
 	"underswell/internal/opencoderun"
 )
@@ -25,8 +25,11 @@ type contextFile struct {
 // contextFiles are the files p's Dockerfile copies from its build context, in the order of the
 // context: the two configurations, the one-model catalog and the ignore file of the opencode
 // identity image (images/identity/opencode.json, opencode-models.json and opencode-gitignore).
-// The other providers copy none.
+// The copilot identity image copies the two server files of its launch; claude and codex copy none.
 func contextFiles(p provider) ([]contextFile, error) {
+	if p.Name == "copilot" {
+		return []contextFile{{"copilot-mcp.json", copilotrun.ServerFile(false)}, {"copilot-mcp-open.json", copilotrun.ServerFile(true)}}, nil
+	}
 	if p.Name != "opencode" {
 		return nil, nil
 	}
@@ -43,20 +46,6 @@ func contextFiles(p provider) ([]contextFile, error) {
 		return nil, err
 	}
 	return []contextFile{{"opencode.json", config}, {"opencode-open.json", open}, {"opencode-models.json", catalog}, {"opencode-gitignore", []byte(openCodeGitignore)}}, nil
-}
-
-// filesTag is the end of an identity tag that names the context files: the first 12 hex digits
-// of the SHA-256 over their bytes in order, so another configuration is another image.
-func filesTag(p provider) string {
-	files, err := contextFiles(p)
-	if err != nil || len(files) == 0 {
-		return ""
-	}
-	sum := sha256.New()
-	for _, f := range files {
-		sum.Write(f.data)
-	}
-	return "-" + hex.EncodeToString(sum.Sum(nil))[:12]
 }
 
 // contextTar is an archive of the files, built in memory: the same files give the same bytes,
@@ -80,9 +69,14 @@ func contextTar(files []contextFile) (string, error) {
 }
 
 // buildInput is what a build of p's identity image reads on its standard input: the Dockerfile
-// alone for claude and codex, an archive of the Dockerfile and the context files for opencode.
+// alone for claude and codex, an archive of the Dockerfile and the context files for the others.
 func buildInput(m Images, p provider) (string, error) {
-	text, err := dockerfile(m, p)
+	return buildInputOn(hostarch.Here, m, p)
+}
+
+// buildInputOn is that of arch: what its build key is made of.
+func buildInputOn(arch hostarch.Arch, m Images, p provider) (string, error) {
+	text, err := dockerfileOn(arch, m, p)
 	if err != nil {
 		return "", err
 	}

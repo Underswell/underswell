@@ -48,10 +48,10 @@ func productInputOf(t NewTask) any {
 // CreateTask stores a task and returns its id.
 func (s *EngineStore) CreateTask(ctx context.Context, t NewTask) (string, error) {
 	var id string
-	err := s.pool.QueryRow(ctx,
+	err := s.boundRow(ctx, []any{&id},
 		`INSERT INTO tasks (project, base_commit, instruction, created_by, target_repository, target_ref, product_input, model_assignment_id, model_assignment_digest)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT id FROM model_assignment_current), (SELECT digest FROM model_assignment_current)) RETURNING id::text`,
-		append(append([]any{t.Project, t.BaseCommit, t.Instruction, t.CreatedBy}, targetArgsOf(t)...), productInputOf(t))...).Scan(&id)
+		append(append([]any{t.Project, t.BaseCommit, t.Instruction, t.CreatedBy}, targetArgsOf(t)...), productInputOf(t))...)
 	if err != nil {
 		return "", fmt.Errorf("create task: %w", err)
 	}
@@ -59,10 +59,10 @@ func (s *EngineStore) CreateTask(ctx context.Context, t NewTask) (string, error)
 }
 
 // CreateTaskAndOpenAttempt stores a task and opens its attempt on t's slot in one SQL statement: a
-// refusal by a one-open index (ErrAttemptOpen, 017: one per slot) leaves neither row written. No
-// explicit lock and no transaction; the statement's implicit locks hold.
+// refusal by a one-open index (ErrAttemptOpen, 017: one per slot) leaves neither row written. It
+// runs under the list of models' shared lock (boundRow).
 func (s *EngineStore) CreateTaskAndOpenAttempt(ctx context.Context, t NewTask, engineInstance string) (taskID, attemptID string, err error) {
-	err = s.pool.QueryRow(ctx,
+	err = s.boundRow(ctx, []any{&taskID, &attemptID},
 		`WITH task AS (
 		     INSERT INTO tasks (project, base_commit, instruction, created_by, target_repository, target_ref, product_input, model_assignment_id, model_assignment_digest)
 		     VALUES ($1, $2, $3, $4, $6, $7, $8, (SELECT id FROM model_assignment_current), (SELECT digest FROM model_assignment_current)) RETURNING id, model_assignment_id
@@ -72,7 +72,7 @@ func (s *EngineStore) CreateTaskAndOpenAttempt(ctx context.Context, t NewTask, e
 		 SELECT id, $5, 'starting', (SELECT runtime FROM pick), (SELECT model FROM pick),
 		   CASE WHEN $9::text = '' AND $10::text = '' THEN NULL WHEN $9::text = '' OR $10::text = '' THEN '' WHEN model_assignment_id IS NULL THEN NULL ELSE coalesce((SELECT effort FROM pick), '') END, $11::smallint FROM task
 		 RETURNING task_id::text, id::text`,
-		append(append([]any{t.Project, t.BaseCommit, t.Instruction, t.CreatedBy, engineInstance}, targetArgsOf(t)...), productInputOf(t), t.First.Product, t.First.Role, slotOf(t.Slot))...).Scan(&taskID, &attemptID)
+		append(append([]any{t.Project, t.BaseCommit, t.Instruction, t.CreatedBy, engineInstance}, targetArgsOf(t)...), productInputOf(t), t.First.Product, t.First.Role, slotOf(t.Slot))...)
 	if err != nil {
 		return "", "", forKey(createOpenError(err), t.First)
 	}

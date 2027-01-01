@@ -18,7 +18,7 @@ func ensureImages(ctx context.Context, std IO, env Env) error {
 		}
 	}
 	var found []Finding
-	for _, c := range []Connected{m.Primary, m.Extra, {Name: "", Identity: m.Identity}} {
+	for _, c := range append(append([]Connected{m.Primary}, m.extras()...), Connected{Identity: m.Identity}) {
 		if c.Identity == "" {
 			continue
 		}

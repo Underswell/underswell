@@ -57,12 +57,17 @@ func (h *readsHandler) decisionEvents(ctx context.Context, project string, from,
 	return out, err
 }
 
-// landEvents are the terminal Land results; one already on the branch is landed (its outcome says so).
+// landEvents are the terminal Land results; one already on the branch is landed (its outcome says so), is told as
+// already there and names nobody: whoever asked did not land it.
 func (h *readsHandler) landEvents(ctx context.Context, project string, from, to time.Time) ([]reportEvent, error) {
 	ls, err := h.reps.ReportLandings(ctx, project, from, to)
 	out := []reportEvent{}
 	for _, l := range ls {
-		out = append(out, reportEvent{ID: l.DecisionID, Outcome: l.Outcome, Account: l.RequestedBy, As: l.RequestedAs, At: l.SettledAt})
+		e := reportEvent{ID: l.DecisionID, Outcome: l.Outcome, Account: l.RequestedBy, As: l.RequestedAs, At: l.SettledAt}
+		if l.AlreadyThere {
+			e.Account, e.As, e.AlreadyThere = "", "", true
+		}
+		out = append(out, e)
 	}
 	return out, err
 }

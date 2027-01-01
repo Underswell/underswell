@@ -74,10 +74,10 @@ type Config struct {
 	// Wake is the Planner sequencer's wake after a stored flip to on.
 	Wake func()
 	// Keys: the set's assignment keys; Runtimes: what an entry may name; Model: --model.
-	Keys     []models.Key
-	Runtimes []string
-	Model    string
-	Facts    ConsoleFacts // What the console's reads show; optional
+	Keys               []models.Key
+	Runtimes, SignedIn []string
+	Model              string
+	Facts              ConsoleFacts // What the console's reads show; optional
 }
 
 // Table is the whole route table: the auth routes, then the API's, then the console's.
@@ -123,7 +123,7 @@ func newHandler(c Config, extra []authweb.Route) (http.Handler, error) {
 		Project:   api.Project{Name: c.Project.Name, BaseCommit: c.Project.BaseCommit, FromVolume: c.Project.fromVolume()},
 		Log:       c.Log,
 		Wake:      c.Wake,
-		Keys:      c.Keys, Runtimes: c.Runtimes, Default: modelDefault(c.Runtimes, c.Model), Installation: c.Facts.installation(c.Project.Ref).WithVolume(c.Project.Volume), SandboxSink: c.Facts.Scratch, OpenProjects: c.Facts.OpenProjects, Machines: c.Facts.Machines, // console v2 S1; 884
+		Keys:      c.Keys, Runtimes: c.Runtimes, SignedIn: c.SignedIn, Default: modelDefault(c.Runtimes, c.Model), Installation: c.Facts.installation(c.Project.Ref).WithVolume(c.Project.Volume), SandboxSink: c.Facts.Scratch, OpenProjects: c.Facts.OpenProjects, Machines: c.Facts.Machines, Models: c.Facts.Models, // console v2 S1; 884
 	})
 	if err != nil {
 		return nil, err

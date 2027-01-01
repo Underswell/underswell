@@ -7,6 +7,6 @@ cd /srv/underswell/.config/underswell/secrets-production
 cp pg_password /pgsecret/pg_password
 chown 999:999 /pgsecret/pg_password
 chmod 400 /pgsecret/pg_password
-chown 10001:10100 /session-claude /session-codex /session-claude-2 /session-codex-2 /session-opencode /session-opencode-2
-chmod 700 /session-claude /session-codex /session-claude-2 /session-codex-2 /session-opencode /session-opencode-2
+chown 10001:10100 /session-claude /session-codex /session-claude-2 /session-codex-2 /session-opencode /session-opencode-2 /session-copilot /session-copilot-2
+chmod 700 /session-claude /session-codex /session-claude-2 /session-codex-2 /session-opencode /session-opencode-2 /session-copilot /session-copilot-2
 [ -f totp_key ] || uw-setup secrets --profile container

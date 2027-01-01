@@ -7,20 +7,35 @@ import (
 	"time"
 )
 
+// noteLost writes down that the sign-in of a usable record is not in its volume any more, before login prepares the
+// volume: a login that is broken off then leaves "needs sign-in", never the date of a session that is gone.
+func noteLost(ctx context.Context, env Env, name string, slot int) error {
+	s, found, err := loadSession(env.StateDir, name, slot)
+	if err != nil || !found || !s.Usable { // one that does not read is told where it is read
+		return nil
+	}
+	why, err := needsSignIn(ctx, env, providerNamed(name), slot)
+	if err != nil || why == "" {
+		return err
+	}
+	s.Usable = false
+	return saveSession(env.StateDir, s, slot)
+}
+
 // login connects one provider: the identity image is built on this machine when it is missing, the
 // vendor's own sign-in runs in it on the person's terminal, and the vendor's own status check is
 // the proof that the session is usable. The credential goes from the vendor to the session volume:
 // this command never sees, prints or stores it.
 func login(ctx context.Context, std IO, env Env, name string, slot int) error {
+	if name == copilotVendor.Name { // a pasted token and a question: it has no sign-in of the vendor's own
+		return copilotLogin(ctx, std, env, slot)
+	}
 	p := providerNamed(name).inSlot(slot)
 	if err := env.Images.Check(); err != nil {
 		return err
 	}
 	if env.Terminal == nil || env.Attach == nil || !env.Terminal() {
 		return errors.New("login needs a terminal: the sign-in is yours, in your own browser; run " + loginLine(name, slot) + " in a terminal window")
-	}
-	if err := thirdLeavesOut(env.StateDir, name, slot); err != nil {
-		return err
 	}
 	if err := requireDaemon(ctx, env); err != nil {
 		return err
@@ -41,17 +56,16 @@ func login(ctx context.Context, std IO, env Env, name string, slot int) error {
 	if err != nil {
 		return err
 	}
+	if err := noteLost(ctx, env, name, slot); err != nil {
+		return err
+	}
 	switch {
 	case slot > 1: // a slot volume an older installation lacks (lanes B)
 		if err := prepareSlotVolume(ctx, env, p.Volume); err != nil {
 			return err
 		}
-	case p.Name == "opencode": // up makes its slot 1 volume; one the owner removed to replace the key is made again
+	default: // up makes a slot 1 volume; one that is gone or empty since is prepared again
 		if err := prepareIfAbsent(ctx, env, p.Volume); err != nil {
-			return err
-		}
-	default: // the slot 1 volume of claude and codex: only one an interrupted preparation left marked is prepared; no other command runs
-		if err := prepareIfPending(ctx, env, p.Volume); err != nil {
 			return err
 		}
 	}

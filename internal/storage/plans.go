@@ -26,10 +26,11 @@ type PlanEntry struct {
 }
 
 // CreatePlanEntryTask stores the task of one entry try, opens its attempt and records the try in
-// one statement, which inserts only while the project's switch is on. It takes no explicit lock;
-// the unique constraints hold, told apart by name. The attempt opens on t's slot (017).
+// one statement, which inserts only while the project's switch is on. It takes only the list of
+// models' lock; the unique constraints hold, told apart by name. The attempt opens on t's slot
+// (017).
 func (s *EngineStore) CreatePlanEntryTask(ctx context.Context, t NewTask, e PlanEntry, engineInstance string) (taskID, attemptID string, err error) {
-	err = s.pool.QueryRow(ctx,
+	err = s.boundRow(ctx, []any{&taskID, &attemptID},
 		`WITH switch_on AS (
 			SELECT 1 FROM planner_switch_current WHERE project = $1::text AND state = 'on'
 		 ), task AS (
@@ -48,7 +49,7 @@ func (s *EngineStore) CreatePlanEntryTask(ctx context.Context, t NewTask, e Plan
 			CASE WHEN $12::text = '' AND $13::text = '' THEN NULL WHEN $12::text = '' OR $13::text = '' THEN '' WHEN (SELECT model_assignment_id FROM task) IS NULL THEN NULL ELSE coalesce((SELECT effort FROM pick), '') END, $14::smallint FROM entry
 		 RETURNING task_id::text, id::text`,
 		append(append([]any{t.Project, t.BaseCommit, t.Instruction, t.CreatedBy, engineInstance}, targetArgsOf(t)...),
-			productInputOf(t), e.PlanID, e.Entry, e.Try, t.First.Product, t.First.Role, slotOf(t.Slot))...).Scan(&taskID, &attemptID)
+			productInputOf(t), e.PlanID, e.Entry, e.Try, t.First.Product, t.First.Role, slotOf(t.Slot))...)
 	if err != nil {
 		return "", "", forKey(createEntryError(err), t.First)
 	}

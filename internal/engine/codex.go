@@ -95,19 +95,19 @@ func codexSession(s CodexIdentitySpec) []string {
 // configuration.
 const MCPConfigMarker = "uw: effective MCP configuration: "
 
-// codexSetup makes CODEX_HOME and refuses to start the CLI when CODEX_HOME holds an instruction
-// file: the CLI puts AGENTS.md and AGENTS.override.md of CODEX_HOME into the prompt, and no
-// configuration of 0.167.0 turns that off (B1 hostile-configuration probe). Then it records the
-// CLI's effective MCP configuration: `codex mcp list --json` with the run's own settings, in the
-// run's working directory and CODEX_HOME, on one stderr line; a listing that fails refuses the
-// start. The listing also reads CODEX_HOME/config.toml, which the run ignores, so it shows at least
+// codexSetup makes CODEX_HOME and refuses to start the CLI when CODEX_HOME holds an instruction file: the CLI
+// puts AGENTS.md and AGENTS.override.md of CODEX_HOME into the prompt, and no configuration of 0.167.0 turns that
+// off (B1 hostile-configuration probe). Then it records the CLI's effective MCP configuration: `codex mcp list
+// --json` with the run's own settings, in the run's working directory and CODEX_HOME, on one stderr line; a
+// listing that fails refuses the start. A name the person added gets the turn's catalog first, for the listing
+// and the run read it. The listing also reads CODEX_HOME/config.toml, which the run ignores, so it shows at least
 // every server the run has.
 func codexSetup(vector []string) string {
 	return `mkdir -p "$CODEX_HOME"
 for f in "$CODEX_HOME/AGENTS.md" "$CODEX_HOME/AGENTS.override.md"; do
   if [ -e "$f" ]; then echo "uw: $f exists; the CLI would read it as instructions" >&2; exit 125; fi
 done
-` + shellJoin(codexrun.MCPListVector(vector)) + ` > /tmp/out/mcp.json || { echo "uw: codex mcp list failed" >&2; exit 125; }
+` + codexrun.TurnCatalogScript(vector[slices.Index(vector, "-m")+1]) + shellJoin(codexrun.MCPListVector(vector)) + ` > /tmp/out/mcp.json || { echo "uw: codex mcp list failed" >&2; exit 125; }
 printf '` + MCPConfigMarker + `%s\n' "$(tr -d '\n' < /tmp/out/mcp.json)" >&2
 `
 }
@@ -133,7 +133,7 @@ func vectorModel(v []string) error {
 	if len(found) != 1 {
 		return fmt.Errorf("the vector must name exactly one model with -m, it names %d", len(found))
 	}
-	return models.ValidateCodexProduct(found[0])
+	return models.ValidateName("codex", found[0])
 }
 
 // configKey returns the key of the -c or --config setting at v[i], in any spelling.

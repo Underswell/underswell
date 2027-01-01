@@ -33,9 +33,9 @@ func (v *vesselHandler) create(w http.ResponseWriter, r *http.Request, p auth.Pr
 
 func (v *vesselHandler) cancel(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
 	id := r.PathValue("id")
-	tell(w, did.Refused, did.JobThing, id)
+	tell(w, did.Refused, "", "")
 	if v.on(w, r) {
-		state, err := v.jobs.Cancel(r.Context(), id)
+		state, job, err := v.jobs.CancelJob(r.Context(), id) // the record names the job, never the execution
 		outcome := did.Done
 		switch {
 		case errors.Is(err, vesselstate.ErrAlready):
@@ -48,7 +48,7 @@ func (v *vesselHandler) cancel(w http.ResponseWriter, r *http.Request, _ auth.Pr
 		case state == "cancel_requested":
 			outcome = did.Accepted
 		}
-		tell(w, outcome, did.JobThing, id)
+		tell(w, outcome, did.JobThing, job)
 		v.answer(w, "vessel cancel", err, map[string]string{"execution_id": r.PathValue("id"), "state": state})
 	}
 }
@@ -56,7 +56,7 @@ func (v *vesselHandler) cancel(w http.ResponseWriter, r *http.Request, _ auth.Pr
 func (v *vesselHandler) abandon(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
 	var body struct{ Reason string }
 	id := r.PathValue("id")
-	tell(w, did.Refused, did.JobThing, id)
+	tell(w, did.Refused, "", "")
 	if !v.on(w, r) {
 		return
 	}
@@ -64,7 +64,7 @@ func (v *vesselHandler) abandon(w http.ResponseWriter, r *http.Request, _ auth.P
 		refuseBody(w, err, "an abandon needs a reason of at most 4096 bytes")
 		return
 	}
-	err := v.jobs.Abandon(r.Context(), id, body.Reason)
+	job, err := v.jobs.AbandonJob(r.Context(), id, body.Reason) // the record names the job, never the execution
 	outcome := did.Done
 	switch {
 	case errors.Is(err, vesselstate.ErrAlready):
@@ -72,7 +72,7 @@ func (v *vesselHandler) abandon(w http.ResponseWriter, r *http.Request, _ auth.P
 	case err != nil:
 		outcome = vesselOutcome(err)
 	}
-	tell(w, outcome, did.JobThing, id)
+	tell(w, outcome, did.JobThing, job)
 	v.answer(w, "vessel abandon", err, map[string]string{"execution_id": r.PathValue("id"), "state": "abandoned_by_administrator"})
 }
 

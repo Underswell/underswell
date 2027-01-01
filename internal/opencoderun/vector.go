@@ -45,7 +45,7 @@ const OpenConfigPath = "/etc/uw/opencode-open.json"
 // Vector is the one OpenCode command line: JSON events, the run's model, and a fixed title, so the
 // CLI sends no title request. The prompt comes on stdin.
 func Vector(model string) ([]string, error) {
-	if err := models.ValidateOpenCode(model); err != nil {
+	if err := models.ValidateName("opencode", model); err != nil {
 		return nil, err
 	}
 	return []string{"opencode", "run", "--format", "json", "--model", model, "--title", "uw"}, nil
@@ -119,8 +119,12 @@ var refusedEnv = []string{"OPENCODE_API_KEY", "OPENCODE_AUTH_CONTENT", "OPENCODE
 
 // CheckEnv refuses an environment that is not exactly Env, in any order: a refused variable by name,
 // any other OPENCODE_ or XDG_ variable, a changed value, a missing one, or one given twice.
-func CheckEnv(env []string) error {
-	want := Env()
+func CheckEnv(env []string) error { return checkEnv(env, Env()) }
+
+// CheckTurnEnv is CheckEnv for a turn: TurnEnv.
+func CheckTurnEnv(env []string) error { return checkEnv(env, TurnEnv()) }
+
+func checkEnv(env, want []string) error {
 	seen := map[string]bool{}
 	for _, kv := range env {
 		name, _, ok := strings.Cut(kv, "=")

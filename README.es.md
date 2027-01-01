@@ -48,7 +48,7 @@ Cuando necesita su criterio, le pregunta. ¿Prefiere revisar cada cambio? Dígal
 [Conozca a Bosun](docs/es/bosun.md) · [Primeros pasos con Bosun](docs/es/first-steps-bosun.md)
 
 Bosun es gratuito y viene incluido en las imágenes oficiales. Su código es privado. Si compila Underswell
-a partir de este repositorio, funcionará sin Bosun.
+a partir de este repositorio, funcionará sin Bosun y no podrá agregar nombres a su lista de modelos.
 
 ## Qué necesita
 
@@ -57,7 +57,7 @@ a partir de este repositorio, funcionará sin Bosun.
 - Docker y Git. En Linux, use Docker sin privilegios de administrador (rootless). En Windows y Mac, el instalador
   configura Docker por usted.
 - Al menos 10 GiB libres en Linux. Las guías de Windows y Mac piden 20 GB. Reserve más espacio para proyectos grandes.
-- Una cuenta de Claude o ChatGPT, o una clave de OpenCode. Usted paga a su proveedor el consumo de los agentes.
+- Una cuenta de Claude o ChatGPT, una clave de OpenCode o una cuenta de GitHub Copilot. Usted paga a su proveedor el consumo de los agentes.
 
 > **Antes de agregar un proyecto**, revise si sus archivos contienen credenciales. Underswell se ejecuta en su
 > máquina, pero su proveedor de IA recibe el código. Consulte los detalles del [modo abierto](#modo-abierto).
@@ -88,9 +88,13 @@ nueva de Terminal y use un proyecto dentro de su carpeta personal.
 
 `underswell up` muestra una dirección. Ábrala para elegir su contraseña o ejecute `underswell enroll` en la
 terminal. Si usa ChatGPT, sustituya el comando de inicio de sesión de Claude por `underswell login codex`.
-Si usa OpenCode, escriba `underswell login opencode`.
+Si usa OpenCode, escriba `underswell login opencode`. Si usa GitHub Copilot, escriba `underswell login copilot`.
+Puede conectar más de uno: todos los proveedores conectados funcionan a la vez. Vea [su proveedor](docs/es/install.md#5-su-proveedor).
 
-Abra la consola web en `http://127.0.0.1:7421/app/`.
+Abra la consola web en `http://127.0.0.1:7421/app/`. Allí también puede llevar [su propia lista de modelos](docs/es/install.md#su-propia-lista-de-modelos).
+
+**¿Ya lo tiene?** Desde la 0.60, un solo comando actualiza: `underswell upgrade`. Desde la 0.59 o una anterior, vea
+[Actualizar](docs/es/install.md#actualizar-y-volver-atrás).
 
 ## Modo abierto
 
@@ -101,6 +105,8 @@ de configuración. Si el agente no consigue ejecutar el proyecto, le explica qu�
   contraseñas que haya en sus archivos.
 - **Servicios externos.** Por defecto, los contenedores del proyecto no pueden acceder a los servidores externos
   de su configuración. Con `--real-services`, los agentes pueden acceder a ellos y hacer cambios reales allí.
+- **Turnos rechazados.** Cuando Underswell rechaza un turno de un agente, por ejemplo porque contestó un modelo
+  distinto del que usted pidió, nada de ese turno entra en su proyecto.
 - **Historial de Git.** Si la carpeta no tiene un repositorio Git, Underswell lo crea y hace el primer commit.
   Cuando un cambio pasa las comprobaciones, Underswell puede guardarlo en la rama que usted agregó.
 

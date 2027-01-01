@@ -170,9 +170,14 @@ func (e *Engine) orphanModel(ctx context.Context, id string) string {
 // checkReported fails an attempt whose run reported another model than its selection's (before
 // Settle); the settled model stays the reported one, what ran.
 func (e *Engine) checkReported(a *attempt) {
-	if a.verdict.Model != "" && a.sel.model != "" && a.verdict.Model != a.sel.model {
+	if a.otherAnswered() {
 		a.fail("the run reported model %s; its selection is %s", a.verdict.Model, a.sel.model)
 	}
+}
+
+// otherAnswered says whether the run reported a model that is not the asked one (models.Answers).
+func (a *attempt) otherAnswered() bool {
+	return a.verdict.Model != "" && a.sel.model != "" && !models.Answers(a.sel.runtime, a.sel.model, a.verdict.Model)
 }
 
 // selectionEntry is the attempt's model-selection evidence: what it ran with, the revision by id or

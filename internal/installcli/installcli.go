@@ -7,7 +7,7 @@
 //	underswell project deliver | sync
 //	underswell project exclude [--project NAME] PACKAGE... | --remove PACKAGE... | --clear
 //	underswell project exclusions [--project NAME]
-//	underswell login claude|codex|opencode
+//	underswell login claude|codex|opencode|copilot
 //	underswell version
 //
 // It runs docker and git as external commands behind Runner. It holds no secret and writes none to

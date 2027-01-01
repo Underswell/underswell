@@ -51,6 +51,19 @@ type Violation struct {
 	Reason string
 	Detail string
 	Event  json.RawMessage // the raw line; not valid JSON when the line was not JSON
+	Finish string          // the finish reason of a failed OpenCode step, as the watch decoded it
+}
+
+// Settled is a finished stream that is read whole: its watch goes on past every violation that Past lets by.
+type Settled struct {
+	io.Reader
+	Past func(Violation) bool
+}
+
+// Stops says whether the watch that reads r ends at v.
+func Stops(r io.Reader, v Violation) bool {
+	s, ok := r.(Settled)
+	return !ok || !s.Past(v)
 }
 
 // EventJSON is the offending event as valid JSON: the line itself when it parses, else
@@ -104,7 +117,7 @@ func WatchModel(r io.Reader, expected []string, model string, kill func(Violatio
 		line, err := ReadEvent(br)
 		if len(bytes.TrimSpace(line)) > 0 {
 			w.v.Events++
-			if viol := w.event(bytes.TrimSpace(line)); viol != nil {
+			if viol := w.event(bytes.TrimSpace(line)); viol != nil && Stops(r, *viol) {
 				w.v.Violation = viol
 				kill(*viol)
 				return w.v, nil
@@ -294,10 +307,18 @@ func (w *watcher) init(ev map[string]any, line []byte) *Violation {
 	return w.model(model, line)
 }
 
+// listed accepts the model asked, a name of the person's list too, and the approved catalog.
+func (w *watcher) listed(id string) error {
+	if id != "" && id == w.want {
+		return nil
+	}
+	return models.Validate(id)
+}
+
 // model checks one reported model against the approved catalog and against the first one reported.
 func (w *watcher) model(reported any, line []byte) *Violation {
 	id, _ := reported.(string)
-	if err := models.Validate(id); err != nil {
+	if err := w.listed(id); err != nil {
 		return w.violation("model-off-ladder", line, "%v", err)
 	}
 	if w.v.Model == "" {
@@ -327,7 +348,7 @@ func (w *watcher) result(ev map[string]any, line []byte) *Violation {
 		return w.violation("model-unreported", line, "a success result names no model in modelUsage")
 	}
 	for id := range byModel {
-		if err := models.Validate(id); err != nil {
+		if err := w.listed(id); err != nil {
 			return w.violation("model-off-ladder", line, "modelUsage of the result names %v", err)
 		}
 		if w.want != "" && id != w.want {

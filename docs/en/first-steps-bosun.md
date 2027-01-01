@@ -111,7 +111,7 @@ message again, shorter and with one thing only.
 
 **"I got no answer for this message and its attempts are used up. Look at the sign-in and the limit of the role
 "sounder", then write again. Nothing was changed."** The AI did not answer. Check that your account is still connected
-(`underswell login claude`, `codex` or `opencode`) and that you have not reached your plan's limit. Then write again.
+(`underswell login claude`, `codex`, `opencode` or `copilot`) and that you have not reached your plan's limit. Then write again.
 
 **"I see no record here of anything landed, so I can't tell you what landed last."** It does not have the fact and says
 so. Look at the latest report, or run `git log --oneline -5` in your folder.

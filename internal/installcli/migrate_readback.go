@@ -25,11 +25,24 @@ func (u *upgradeRun) readBack() error {
 		k, v, _ := strings.Cut(w, "=")
 		now[k] = v
 	}
+	adds := map[string]bool{}
+	for n := u.n + 1; n <= schema; n++ {
+		for _, t := range addedRows[n] {
+			adds[t] = true
+		}
+	}
 	for _, w := range strings.Fields(u.known("rows")) {
 		k, v, _ := strings.Cut(w, "=")
 		word := "had"
 		if had, aerr := strconv.Atoi(v); k == migrationTable && aerr == nil {
 			v, word = strconv.Itoa(had+schema-u.n), "want"
+		} else if aerr == nil && adds[k] { // the rows that the migrations added, and no other
+			added, qerr := sqlText(u.ctx, u.env, "read the added rows", fmt.Sprintf(sqlAddedRows, k, u.n))
+			more, cerr := strconv.Atoi(added)
+			if qerr != nil || cerr != nil {
+				miss = append(miss, k+": the added rows cannot be read")
+			}
+			v, word = strconv.Itoa(had+more), "want"
 		}
 		if err != nil || now[k] != v {
 			miss = append(miss, fmt.Sprintf("%s has %s rows, %s %s", k, now[k], word, v))

@@ -10,7 +10,7 @@ runs the Linux environment for you. You can start with a single command even if 
 - Windows 11, or Windows 10 version 22H2, on a 64-bit Intel or AMD computer.
 - 8 GB of memory (16 GB is better) and 20 GB of free disk space.
 - The right to install programs: Windows asks for an administrator once.
-- An account at Claude or ChatGPT, or an OpenCode key.
+- An account at Claude or ChatGPT, an OpenCode key or a GitHub Copilot account.
 
 ## 1. Install
 
@@ -41,6 +41,8 @@ Choose the login command for your provider. For Claude, run the following comman
     underswell login claude
 
 For ChatGPT, run `underswell login codex`. For OpenCode, run `underswell login opencode`.
+For GitHub Copilot, run `underswell login copilot`: it asks you to paste a token. See
+[GitHub Copilot](install.md#github-copilot).
 Open the address shown by `login` in your browser and follow the instructions.
 
 ## 3. Your project
@@ -68,6 +70,7 @@ The user name is `underswell`, with the password of step 2.
 
 - To upgrade, run the line of step 1 again. It places the newer release beside yours and, at the end, says what
   to type: `underswell upgrade VERSION`.
+- Once you have 0.60, `underswell upgrade` alone upgrades to the newest version.
 - After a restart, sign in to Windows and wait about two minutes: Underswell comes back by itself.
 - It runs while you are signed in to Windows.
 - Each run of the installer writes its own files again: changes that you made in them are lost.

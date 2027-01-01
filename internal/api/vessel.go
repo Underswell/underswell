@@ -15,8 +15,9 @@ import (
 // off and its write routes answer 503.
 type VesselJobs interface {
 	Create(ctx context.Context, j vesselstate.NewJob, createdBy string) (vesselstate.Created, error)
-	Cancel(ctx context.Context, executionID string) (string, error)
-	Abandon(ctx context.Context, executionID, reason string) error
+	// CancelJob and AbandonJob also give the execution's job, "" when it was not read.
+	CancelJob(ctx context.Context, executionID string) (state, job string, err error)
+	AbandonJob(ctx context.Context, executionID, reason string) (job string, err error)
 	Interpret(v storage.VesselJobView) any
 }
 

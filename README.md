@@ -46,7 +46,7 @@ that need your judgment. Prefer to review every change? Tell it, “Ask me befor
 [Meet Bosun](docs/en/bosun.md) · [First steps with Bosun](docs/en/first-steps-bosun.md)
 
 Bosun is free and included in the official images. Its source code is private. If you build Underswell from
-this repository, it runs without Bosun.
+this repository, it runs without Bosun, and you cannot add names to your list of models.
 
 ## What you need
 
@@ -54,7 +54,7 @@ this repository, it runs without Bosun.
   [Mac with Apple silicon](docs/en/mac.md) running macOS 13 or later.
 - Docker and Git. Use rootless Docker on Linux. The Windows and Mac installers set up Docker for you.
 - At least 10 GiB of free disk space on Linux. The Windows and Mac guides call for 20 GB. Allow more for large projects.
-- A Claude or ChatGPT account, or an OpenCode key. You pay your provider for the agents' usage.
+- A Claude or ChatGPT account, an OpenCode key, or a GitHub Copilot account. You pay your provider for the agents' usage.
 
 > **Before you add a project**, check its files for credentials. Underswell runs on your machine, but your
 > connected AI provider receives your code. See [Open mode](#open-mode) for details.
@@ -85,9 +85,13 @@ Terminal window and use a project inside your home folder.
 
 `underswell up` prints a setup address. Open it to choose your password, or run `underswell enroll` in the
 terminal. To use a different provider, replace the Claude login command with `underswell login codex` for
-ChatGPT or `underswell login opencode` for OpenCode.
+ChatGPT, `underswell login opencode` for OpenCode or `underswell login copilot` for GitHub Copilot. You can
+connect more than one: all the signed-in providers work at the same time. See [your provider](docs/en/install.md#5-your-provider).
 
-Open the web console at `http://127.0.0.1:7421/app/`.
+Open the web console at `http://127.0.0.1:7421/app/`. There you can also keep [your own list of models](docs/en/install.md#your-own-list-of-models).
+
+**Already have it?** From 0.60 on, one command upgrades: `underswell upgrade`. From 0.59 or older, see
+[Upgrade](docs/en/install.md#upgrade-and-go-back).
 
 ## Open mode
 
@@ -98,6 +102,8 @@ configuration file. If the agent can't get the project running, it explains what
   passwords in its files.
 - **External services.** By default, project containers can't reach the external servers named in your
   configuration. With `--real-services`, agents can reach those servers and make real changes there.
+- **Refused turns.** When Underswell refuses an agent's turn, for example because another model answered than
+  the one you asked for, nothing of that turn goes into your project.
 - **Git history.** If the folder has no Git repository, Underswell creates one and makes the first commit.
   Once a change passes its checks, Underswell can commit it on the branch you added.
 

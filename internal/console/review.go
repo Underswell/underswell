@@ -170,7 +170,7 @@ func (h *handler) land(w http.ResponseWriter, r *http.Request, p auth.Principal,
 	switch { // what is not listed here as a refusal before any attempt is said by internal: not known
 	case errors.Is(err, api.ErrLandingUnresolved):
 		say(w, did.Unknown, did.DecisionThing, decision, did.Landed)
-	case err == nil && v.Again && v.Outcome != "refused":
+	case err == nil && (v.Again || v.AlreadyThere) && v.Outcome != "refused":
 		say(w, did.Already, did.DecisionThing, decision, did.Landed)
 	case err == nil && v.Outcome != "refused":
 		say(w, did.Done, did.DecisionThing, decision, did.Landed)

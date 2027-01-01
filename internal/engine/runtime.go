@@ -24,7 +24,7 @@ type Runtime interface {
 	SessionVolume() string
 	// Models is the runtime's ordered defaults (its ladder); the first one is the default.
 	Models() []string
-	// ValidateModel accepts only an exact full ID of the runtime's approved catalog.
+	// ValidateModel accepts a name of the runtime's form.
 	ValidateModel(id string) error
 	IdentityRunArgs(s IdentitySpec, check sandbox.MountChecker) ([]string, error)
 	// Watch reads the CLI's event stream to its end and calls kill once, at the first
@@ -53,8 +53,10 @@ func RuntimeByName(name string) (Runtime, error) {
 		return Codex{}, nil
 	case "opencode":
 		return OpenCode{}, nil // The qualification install's --runtime
+	case "copilot":
+		return Copilot{}, nil
 	}
-	return nil, errors.New("the runtime must be claude, codex or opencode")
+	return nil, errors.New("the runtime must be claude, codex, opencode or copilot")
 }
 
 // ClaudeCode is the signed-in Claude Code CLI of step 1.
@@ -65,7 +67,7 @@ func (ClaudeCode) IdentityImage() string         { return "uw-identity:step1" }
 func (ClaudeCode) ProxyImage() string            { return "uw-proxy:step1" }
 func (ClaudeCode) SessionVolume() string         { return sandbox.SessionVolume }
 func (ClaudeCode) Models() []string              { return models.Allowed() }
-func (ClaudeCode) ValidateModel(id string) error { return models.Validate(id) }
+func (ClaudeCode) ValidateModel(id string) error { return models.ValidateName("claude", id) }
 
 func (ClaudeCode) IdentityRunArgs(s IdentitySpec, check sandbox.MountChecker) ([]string, error) {
 	return IdentityRunArgs(s, check)

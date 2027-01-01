@@ -9,7 +9,7 @@ import (
 
 // registerProject is projectAdd up to the registration record: the setup wizard applies a request with it (design
 // section 5). An empty name is the folder's base name.
-func registerProject(ctx context.Context, std IO, env Env, name, dir string) (Registration, error) {
+func registerProject(ctx context.Context, std IO, env Env, name, dir string, look ...func() error) (Registration, error) {
 	none := Registration{}
 	folder, err := filepath.Abs(dir)
 	if err != nil {
@@ -39,6 +39,11 @@ func registerProject(ctx context.Context, std IO, env Env, name, dir string) (Re
 		return none, err
 	} else if !done {
 		return none, errors.New("the installation is not finished: run underswell up first")
+	}
+	for _, l := range look { // after the daemon rule, before anything is seeded or recorded
+		if err := l(); err != nil {
+			return none, err
+		}
 	}
 	project := old
 	if !found {

@@ -18,6 +18,7 @@ type GCInput struct {
 	WithVolumes bool            // the owner asked for the dependency volumes too
 	ServerUp    bool            // the application runs
 	Apps        []string        // the kept applications of open projects, "NAME SIZE"
+	Refused     []keptRefusal   // the containers of refused turns
 
 	Named map[string]string // id to a name of the image that the product does not write: never removed
 }

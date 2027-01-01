@@ -220,7 +220,11 @@ echo $? > /tmp/out/exit
 UW_RUN_EOF
 : > /tmp/out/stream.jsonl
 SHELL=/bin/sh tmux new-session -d -s uw 'sh /tmp/run.sh'
-tail -n +1 -F /tmp/out/stream.jsonl &
+` + scriptEnd
+}
+
+// scriptEnd passes on the stream until the CLI has written its exit code.
+const scriptEnd = `tail -n +1 -F /tmp/out/stream.jsonl &
 while [ ! -s /tmp/out/exit ]; do
   if ! tmux has-session -t uw 2>/dev/null; then
     sleep 1
@@ -232,7 +236,6 @@ sleep 1
 cat /tmp/out/stderr.txt >&2
 exit "$(cat /tmp/out/exit)"
 `
-}
 
 // IdentityRunArgs starts the attempt's identity container: the signed-in CLI with its
 // native tools off, on the internal network with only the proxy to talk to, the socket
@@ -241,7 +244,7 @@ func IdentityRunArgs(s IdentitySpec, check sandbox.MountChecker) ([]string, erro
 	if err := checkCommon(s.AttemptID, s.Image, s.Network); err != nil {
 		return nil, err
 	}
-	if err := models.Validate(s.Model); err != nil {
+	if err := models.ValidateName("claude", s.Model); err != nil {
 		return nil, err
 	}
 	if s.Effort != "" && !slices.Contains(models.ClaudeEfforts(), s.Effort) {
