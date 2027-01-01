@@ -22,11 +22,14 @@ type Network struct {
 
 // Box is the project's side: its containers and images.
 type Box interface {
-	Start(ctx context.Context, image, container string, n Network) error
+	// Start gives the ID of the container that it made.
+	Start(ctx context.Context, image, container string, n Network) (string, error)
 	Freeze(ctx context.Context, container string, cut []string, asks string) (image string, err error)
 	// Kill removes the container; Stop ends it and keeps it, for work that no image holds.
 	Kill(ctx context.Context, container string)
 	Stop(ctx context.Context, container string) error
+	// SetApart stops the container of a refused turn and renames it; it removes nothing.
+	SetApart(ctx context.Context, id string) (openimage.Apart, error)
 	// List reads the servers to cut off that the image's /uw/project.json lists.
 	List(ctx context.Context, image string) openimage.Listed
 	// Talk adds more to the conversation that the container has and returns its end; Ask takes the question that
@@ -217,7 +220,8 @@ func (u Unsaved) Unwrap() error { return u.Err }
 // what it left, also when the turn did not end well or the time is over.
 func (c Config) pass(ctx, work context.Context, r *Result, n Network, prompt string) error {
 	after := context.WithoutCancel(ctx)
-	if err := c.Box.Start(ctx, r.Image, c.Container, n); err != nil {
+	box, err := c.Box.Start(ctx, r.Image, c.Container, n)
+	if err != nil {
 		return fmt.Errorf("starting the project's container: %w", err)
 	}
 	unsaved := false
@@ -245,6 +249,17 @@ func (c Config) pass(ctx, work context.Context, r *Result, n Network, prompt str
 		prompt += said(talk, c.Words, promptMax-len(prompt))
 	}
 	worked := c.Agent.Work(work, c.Container, prompt)
+	var no interface {
+		error
+		Refused()
+	}
+	if errors.As(worked, &no) { // no image of this container, and it is not removed
+		unsaved = true
+		own, cancel := context.WithTimeout(after, time.Minute)
+		defer cancel()
+		apart, err := c.Box.SetApart(own, box)
+		return Refusal{Why: no, Container: c.Container, Apart: apart, Failed: err}
+	}
 	if err := worked; err != nil {
 		r.Problems = append(r.Problems, err.Error())
 	}

@@ -7,9 +7,9 @@ import (
 )
 
 // Providers is the closed set of the provider names GET /wizard/state may say.
-var Providers = []string{"claude", "codex", "opencode"}
+var Providers = []string{"claude", "codex", "opencode", "copilot"}
 
-var errProviders = errors.New("the providers are not distinct names of claude, codex and opencode, separated by commas")
+var errProviders = errors.New("the providers are not distinct names of claude, codex, opencode and copilot, separated by commas")
 
 // ParseProviders reads the comma-separated names of the connected providers; "" is none. Anything else than distinct
 // names of Providers is refused.

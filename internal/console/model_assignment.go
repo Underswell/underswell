@@ -38,34 +38,37 @@ type assignmentData struct {
 // fieldOf is a key's form field.
 func fieldOf(k models.Key) string { return "entry:" + k.Product + "/" + k.Role }
 
-// optionsOf are an entry's choices on the runtimes: codex, each proposed model at medium and at high;
-// claude, each allowed model with no effort, labelled so (the CLI's own default, never the Planner's
-// high by mistake), then at each measured effort; opencode, each model of its ladder with no effort,
-// which it does not take (answer 1024).
-func optionsOf(runtimes []string) []assignmentOption {
+// optionsOf are an entry's choices: each row of the installation's runtimes; codex at medium and at high;
+// claude with no effort, labelled so (the CLI's own default, never the Planner's high by mistake), then at
+// each measured effort; opencode and copilot with no effort, which they do not take (answer 1024).
+func optionsOf(runtimes []string, rows []api.ModelRow) []assignmentOption {
 	var out []assignmentOption
 	add := func(v, label string) { out = append(out, assignmentOption{Value: v, Label: v + label}) }
 	for _, rt := range runtimes {
-		switch rt {
-		case "codex":
-			for _, m := range models.CodexProposed() {
-				add(rt+" "+m+" medium", "")
-				add(rt+" "+m+" high", "")
+		for _, r := range rows {
+			if r.Runtime != rt {
+				continue
 			}
-		case "opencode":
-			for _, m := range models.OpenCodeLadder() {
-				add(rt+" "+m, "")
-			}
-		case "claude":
-			for _, m := range models.Allowed() {
-				add(rt+" "+m, " (no --effort: the CLI's own default)")
+			switch v := rt + " " + r.Name; rt {
+			case "codex":
+				add(v+" medium", "")
+				add(v+" high", "")
+			case "opencode", "copilot":
+				add(v, "")
+			case "claude":
+				add(v, " (no --effort: the CLI's own default)")
 				for _, e := range models.ClaudeEfforts() {
-					add(rt+" "+m+" "+e, "")
+					add(v+" "+e, "")
 				}
 			}
 		}
 	}
 	return out
+}
+
+// valueOf is an entry as the form sends it.
+func valueOf(runtime, model, effort string) string {
+	return strings.TrimSpace(runtime + " " + model + " " + effort)
 }
 
 func (h *handler) assignmentPage(w http.ResponseWriter, r *http.Request, p auth.Principal) {
@@ -75,22 +78,26 @@ func (h *handler) assignmentPage(w http.ResponseWriter, r *http.Request, p auth.
 		return
 	}
 	data := assignmentData{page: newPage(p), View: v, May: api.AuthorizeAssignment(p) == nil}
+	options := optionsOf(v.Runtimes, v.Rows)
 	for _, k := range v.Keys {
 		current := ""
+		if d := v.Default; v.ID == 0 && d != nil { // nothing stored: the unit's choice is the present one
+			current = valueOf(d.Runtime, d.Model, d.Effort)
+		}
 		for _, e := range v.Entries {
 			if e.Product == k.Product && e.Role == k.Role {
-				current = strings.TrimSpace(e.Runtime + " " + e.Model + " " + e.Effort)
+				current = valueOf(e.Runtime, e.Model, e.Effort)
 			}
 		}
 		s := assignmentSelect{Field: fieldOf(k), Label: k.Product + " / " + k.Role}
-		listed := false
-		for _, o := range optionsOf(v.Runtimes) {
+		listed := current == ""
+		for _, o := range options {
 			o.Selected = o.Value == current
 			listed = listed || o.Selected
 			s.Options = append(s.Options, o)
 		}
-		if !listed && strings.HasPrefix(current, "opencode ") { // or a sent form would replace it
-			s.Options = append(s.Options, assignmentOption{Value: current, Label: current, Selected: true})
+		if !listed { // or a sent form would replace it
+			s.Options = append(s.Options, assignmentOption{Value: current, Label: current + " (not in the list: kept as it is)", Selected: true})
 		}
 		data.Selects = append(data.Selects, s)
 	}

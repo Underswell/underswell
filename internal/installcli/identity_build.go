@@ -4,13 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"underswell/internal/hostarch"
 )
 
 // identityImage answers p's identity image as name@sha256:digest, building it on this machine when
 // the daemon does not have it.
 func identityImage(ctx context.Context, std IO, env Env, p provider) (string, error) {
+	if _, err := identityKey(hostarch.Here, env.Images, p); err != nil {
+		return "", err
+	}
 	tag := identityTag(env.Images, p)
-	id, err := inspectImage(ctx, env, tag)
+	id, err := exactImageID(ctx, env, tag)
 	if err != nil {
 		return "", err
 	}
@@ -18,14 +23,14 @@ func identityImage(ctx context.Context, std IO, env Env, p provider) (string, er
 		if err := buildIdentity(ctx, std, env, p, tag); err != nil {
 			return "", err
 		}
-		if id, err = inspectImage(ctx, env, tag); err != nil {
+		if id, err = exactImageID(ctx, env, tag); err != nil {
 			return "", err
 		}
 	}
 	ref := "uw-identity-" + p.Name + "@" + id
 	same := false
 	if imagePattern.MatchString(ref) {
-		got, err := inspectImage(ctx, env, ref)
+		got, err := exactImageID(ctx, env, ref)
 		if err != nil {
 			return "", err
 		}
@@ -60,6 +65,7 @@ func buildIdentity(ctx context.Context, std IO, env Env, p provider, tag string)
 		"is downloaded and checked against its pinned SHA-256; this takes some minutes")
 	build := docker("build", "--quiet", "--tag", tag, "-")
 	build.Stdin = input
+	build = onPlatform(build, hostarch.Here)
 	_, err = must(ctx, env.Runner, "build the "+p.Name+" identity image", build)
 	return err
 }

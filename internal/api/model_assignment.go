@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
 
 	"underswell/internal/auth"
@@ -49,7 +50,10 @@ type AssignmentRequest struct {
 	PrevID  int64
 	Reason  string
 	Entries []models.Entry
+	General string // optional: the model chosen for everything
 }
+
+var generalName = regexp.MustCompile(`^[a-z0-9][a-z0-9./-]{0,63}$`) // as the column checks it
 
 // authorize lets only a signed-in person's browser session store a revision.
 func authorize(p auth.Principal) (int, string) {
@@ -59,11 +63,18 @@ func authorize(p auth.Principal) (int, string) {
 	return 0, ""
 }
 
-// parseRequest takes exactly prev_id, reason and entries; each entry decodes strictly.
+// parseRequest takes prev_id, reason and entries, and general when it is said; each entry decodes strictly.
 func parseRequest(raw map[string]json.RawMessage) (AssignmentRequest, error) {
 	var req AssignmentRequest
-	if len(raw) != 3 || raw["prev_id"] == nil || raw["reason"] == nil || raw["entries"] == nil {
-		return req, errors.New("the request needs exactly prev_id, reason and entries")
+	want := 3
+	if g := raw["general"]; g != nil {
+		want = 4
+		if err := json.Unmarshal(g, &req.General); err != nil {
+			return req, err
+		}
+	}
+	if len(raw) != want || raw["prev_id"] == nil || raw["reason"] == nil || raw["entries"] == nil {
+		return req, errors.New("the request needs prev_id, reason and entries, and may say general")
 	}
 	if err := json.Unmarshal(raw["prev_id"], &req.PrevID); err != nil {
 		return req, err
@@ -81,11 +92,14 @@ func checkAssignment(req AssignmentRequest, cur storage.StoredAssignment, keys [
 	if len(req.Reason) < 1 || len(req.Reason) > 512 {
 		return http.StatusUnprocessableEntity, "reason must be 1 to 512 bytes", false
 	}
-	if err := models.ValidateAssignment(req.Entries, keys); err != nil {
+	if req.General != "" && !generalName.MatchString(req.General) {
+		return http.StatusUnprocessableEntity, "general must be a model's name", false
+	}
+	if err := models.ValidateAssignment(req.Entries, keys, cur.Entries...); err != nil {
 		return http.StatusUnprocessableEntity, err.Error(), false
 	}
 	for _, e := range req.Entries {
-		if !slices.Contains(runtimes, e.Runtime) {
+		if !slices.Contains(runtimes, e.Runtime) && !slices.Contains(cur.Entries, e) {
 			return http.StatusUnprocessableEntity, "runtime " + e.Runtime + " is not a runtime of this release", false
 		}
 	}

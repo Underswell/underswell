@@ -6,7 +6,7 @@ import "underswell/internal/opencoderun"
 // login and its status check run (scripts/selfhost-claude-login.sh and
 // scripts/selfhost-codex-login.sh, whose container this command repeats).
 type provider struct {
-	Name    string   // claude, codex or opencode: the runtime's name
+	Name    string   // claude, codex, opencode or copilot: the runtime's name
 	Version string   // the vendor command line's pinned version
 	Volume  string   // the session volume, the only place a credential is ever written
 	Home    string   // the variable that names the session directory to the command line
@@ -43,6 +43,8 @@ var providers = []provider{
 		Env: append(opencoderun.Env(), proxyEnv...), Login: []string{"opencode", "auth", "login"},
 		Status:    []string{"sh", "-c", "[ -s " + opencoderun.KeyFile + " ]"},
 		Allowlist: []string{"opencode.ai:443"}},
+	// copilot: its sign-in and its check are its own (copilot_connect.go); it has no vendor status.
+	copilotVendor,
 }
 
 // providerNamed is the provider of a name Parse accepted.

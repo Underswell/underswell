@@ -25,7 +25,7 @@ func (OpenCode) IdentityImage() string         { return "uw-identity:opencode" }
 func (OpenCode) ProxyImage() string            { return "uw-proxy:opencode" }
 func (OpenCode) SessionVolume() string         { return sandbox.OpenCodeSessionVolume }
 func (OpenCode) Models() []string              { return models.OpenCodeLadder() }
-func (OpenCode) ValidateModel(id string) error { return models.ValidateOpenCode(id) }
+func (OpenCode) ValidateModel(id string) error { return models.ValidateName("opencode", id) }
 
 // errEffortOpenCode refuses an entry effort: the CLI is run with no --variant.
 var errEffortOpenCode = errors.New("the OpenCode runtime takes no effort: it passes no --variant")
@@ -33,7 +33,7 @@ var errEffortOpenCode = errors.New("the OpenCode runtime takes no effort: it pas
 // IdentityRunArgs is the fixed launch. The CLI has no turn cap and no variant here: MaxTurns is
 // Claude's, the engine's run timeout bounds an OpenCode run, and the entry's effort is empty.
 func (OpenCode) IdentityRunArgs(s IdentitySpec, check sandbox.MountChecker) ([]string, error) {
-	if err := models.ValidateOpenCode(s.Model); err != nil {
+	if err := models.ValidateName("opencode", s.Model); err != nil {
 		return nil, err
 	}
 	if s.Effort != "" {
@@ -44,7 +44,7 @@ func (OpenCode) IdentityRunArgs(s IdentitySpec, check sandbox.MountChecker) ([]s
 		return nil, err
 	}
 	return OpenCodeIdentityRunArgs(OpenCodeIdentitySpec{AttemptID: s.AttemptID, Image: s.Image, Network: s.Network,
-		SockVolume: s.SockVolume, Vector: vector, Env: opencoderun.Env(), Prompt: s.Prompt, Slot: s.Slot}, check)
+		SockVolume: s.SockVolume, Vector: vector, Env: ocEnv(), Prompt: s.Prompt, Slot: s.Slot}, check)
 }
 
 func (OpenCode) Watch(r io.Reader, model string, kill func(streamwatch.Violation)) (streamwatch.Verdict, error) {
@@ -53,7 +53,11 @@ func (OpenCode) Watch(r io.Reader, model string, kill func(streamwatch.Violation
 
 // Setup is what the identity recorded on its stderr before the CLI started: evidence of every
 // attempt, and a problem unless it is exactly the fixed setup with the key file present.
-func (OpenCode) Setup(stderr func() string) *SetupRecord {
-	payload, problem := opencoderun.CheckSetup(stderr())
-	return &SetupRecord{Kind: KindMCPConfig, Subject: SubjectOpenCodeSetup, Payload: payload, Problem: problem}
+func (o OpenCode) Setup(stderr func() string) *SetupRecord {
+	return o.SetupOfTurn(models.OpenCodeLadder()[0], stderr)
+}
+
+// SetupOfTurn is Setup for the model that the turn asked for.
+func (OpenCode) SetupOfTurn(model string, stderr func() string) *SetupRecord {
+	return ocJudge(model, false, stderr())
 }

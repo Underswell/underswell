@@ -22,8 +22,8 @@ func ClaudeEfforts() []string { return []string{"low", "medium", "high", "xhigh"
 // Key is one role of a product in a product set.
 type Key struct{ Product, Role string }
 
-// ValidateEntry checks one entry against its own runtime's catalog and verified effort list. A1a:
-// checked against the entry's own runtime. (checked)
+// ValidateEntry checks the form of one entry's name for its own runtime and its verified effort list. The store
+// checks that the name is in the person's list. A1a: checked against the entry's own runtime. (checked)
 func ValidateEntry(e Entry) error {
 	prefix := fmt.Sprintf("runtime %q, product %q, role %q: ", e.Runtime, e.Product, e.Role)
 	if e.Product == "" {
@@ -34,7 +34,7 @@ func ValidateEntry(e Entry) error {
 	}
 	switch e.Runtime {
 	case "codex":
-		if err := ValidateCodexProduct(e.Model); err != nil {
+		if err := ValidateName("codex", e.Model); err != nil {
 			return fmt.Errorf("%s%w", prefix, err)
 		}
 		if e.Effort != "medium" && e.Effort != "high" {
@@ -42,14 +42,21 @@ func ValidateEntry(e Entry) error {
 		}
 	case "opencode":
 		// The one-entry ladder, with no --variant (the CLI's default).
-		if err := ValidateOpenCode(e.Model); err != nil {
+		if err := ValidateName("opencode", e.Model); err != nil {
 			return fmt.Errorf("%s%w", prefix, err)
 		}
 		if e.Effort != "" {
 			return fmt.Errorf("%seffort %q must be empty: the OpenCode runtime passes no --variant", prefix, e.Effort)
 		}
+	case "copilot":
+		if err := ValidateName("copilot", e.Model); err != nil {
+			return fmt.Errorf("%s%w", prefix, err)
+		}
+		if e.Effort != "" {
+			return fmt.Errorf("%seffort %q must be empty: the Copilot runtime passes none", prefix, e.Effort)
+		}
 	case "claude":
-		if err := Validate(e.Model); err != nil {
+		if err := ValidateName("claude", e.Model); err != nil {
 			return fmt.Errorf("%s%w", prefix, err)
 		}
 		if e.Effort != "" && !slices.Contains(ClaudeEfforts(), e.Effort) {
@@ -61,9 +68,9 @@ func ValidateEntry(e Entry) error {
 	return nil
 }
 
-// ValidateAssignment checks a whole assignment against a product set's roles. A1b: every role of
-// the set exactly once. (checked)
-func ValidateAssignment(entries []Entry, roles []Key) error {
+// ValidateAssignment checks a whole assignment against a product set's roles. An entry equal to one of before,
+// a choice already made, is carried as it is. A1b: every role of the set exactly once. (checked)
+func ValidateAssignment(entries []Entry, roles []Key, before ...Entry) error {
 	allowed := make(map[Key]bool, len(roles))
 	for _, key := range roles {
 		if key.Product == "" {
@@ -76,8 +83,10 @@ func ValidateAssignment(entries []Entry, roles []Key) error {
 	}
 	seen := make(map[Key]bool, len(entries))
 	for _, entry := range entries {
-		if err := ValidateEntry(entry); err != nil {
-			return err
+		if !slices.Contains(before, entry) {
+			if err := ValidateEntry(entry); err != nil {
+				return err
+			}
 		}
 		key := Key{Product: entry.Product, Role: entry.Role}
 		if seen[key] {
@@ -94,6 +103,15 @@ func ValidateAssignment(entries []Entry, roles []Key) error {
 		}
 	}
 	return nil
+}
+
+// EveryKey is e for every key of keys: what runs while no revision is stored.
+func EveryKey(e Entry, keys []Key) []Entry {
+	out := make([]Entry, len(keys))
+	for i, k := range keys {
+		out[i] = Entry{Runtime: e.Runtime, Product: k.Product, Role: k.Role, Model: e.Model, Effort: e.Effort}
+	}
+	return out
 }
 
 // Digest is the content digest of an assignment: "sha256:" and the hex sha256 of its canonical JSON.

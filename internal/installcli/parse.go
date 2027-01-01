@@ -17,7 +17,7 @@ type Command struct {
 	Name     string
 	Project  string // project add: the NAME, empty when only the folder was given
 	Folder   string // project add: the FOLDER; console: the bundle's DIR
-	Provider string // login: claude, codex or opencode
+	Provider string // login: claude, codex, opencode or copilot
 	Slot     int    // login: the execution slot given by --slot; 0 (none given) is slot 1 (lanes B)
 	Value    string // project say: the words; profile and port: the value to record, empty to show the recorded one; upgrade: the VERSION; console: the DIGEST or default; sources and images: the subcommand
 	Flag     string // upgrade: --check; rollback: --broken or --after-landing; project exclude: --remove or --clear
@@ -40,7 +40,7 @@ var usageLines = []string{
 	"       underswell project deliver | sync",
 	"       underswell project exclude [--project NAME] [--reason TEXT] PACKAGE... | --remove PACKAGE... | --clear",
 	"       underswell project exclusions [--project NAME]",
-	"       underswell login claude|codex|opencode [--slot 2]",
+	"       underswell login claude|codex|opencode|copilot [--slot 2]",
 	"       underswell profile [NAME|none] | port [PORT]",
 	"       underswell limits [KEY=VALUE,...|default]",
 	"       underswell console [DIR sha256:DIGEST|default]",
@@ -83,7 +83,7 @@ func Parse(args []string) (Command, error) {
 			rest, slot = rest[:1], int(rest[2][0]-'0')
 		}
 		if len(rest) != 1 || providerNamed(rest[0]).Name == "" {
-			return Command{}, errors.New("login takes one provider, claude, codex or opencode, and --slot 1 or 2 or nothing")
+			return Command{}, errors.New("login takes one provider, claude, codex, opencode or copilot, and --slot 1 or 2 or nothing")
 		}
 		return Command{Name: name, Provider: rest[0], Slot: slot}, nil
 	case "project":
@@ -182,7 +182,7 @@ func parseConsole(rest []string) (Command, error) {
 	return Command{}, errors.New("console takes DIR sha256:DIGEST, default, or nothing")
 }
 
-// parseUpgrade reads upgrade [--check] VERSION, upgrade (it resumes the open one) and rollback
+// parseUpgrade reads upgrade [--check] VERSION, upgrade (the open one, else the newest) and rollback
 // [--broken|--after-landing].
 func parseUpgrade(name string, rest []string) (Command, error) {
 	c := Command{Name: name}
@@ -198,5 +198,5 @@ func parseUpgrade(name string, rest []string) (Command, error) {
 		c.Value = rest[0]
 		return c, nil
 	}
-	return Command{}, errors.New("upgrade takes [--check] VERSION (vMAJOR.MINOR.PATCH), or nothing to resume; rollback takes --broken, --after-landing or nothing")
+	return Command{}, errors.New("upgrade takes [--check] VERSION (vMAJOR.MINOR.PATCH), or nothing to resume or to go to the newest; rollback takes --broken, --after-landing or nothing")
 }

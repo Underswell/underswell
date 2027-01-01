@@ -20,6 +20,7 @@ func initCmd(m Images) Cmd {
 		"--volume=uw-claude-session:/session-claude", "--volume=uw-codex-session:/session-codex",
 		"--volume=uw-claude-session-2:/session-claude-2", "--volume=uw-codex-session-2:/session-codex-2",
 		"--volume=uw-opencode-session:/session-opencode", "--volume=uw-opencode-session-2:/session-opencode-2",
+		"--volume=uw-copilot-session:/session-copilot", "--volume=uw-copilot-session-2:/session-copilot-2",
 		"--volume="+recordVolume+":"+machinesDir,
 		"--volume="+sourceVolume+":"+sourcesDir, "--entrypoint=sh", m.App, "-c", strings.TrimSpace(initScript))
 }

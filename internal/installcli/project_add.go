@@ -14,7 +14,10 @@ func projectAdd(ctx context.Context, std IO, env Env, c Command) error {
 		return err
 	}
 	defer unlock()
-	project, err := registerProject(ctx, std, env, c.Project, c.Folder)
+	project, err := registerProject(ctx, std, env, c.Project, c.Folder, func() (err error) {
+		env.Images, err = chooseRuntimes(ctx, std, env)
+		return err
+	})
 	if err != nil {
 		return err
 	}

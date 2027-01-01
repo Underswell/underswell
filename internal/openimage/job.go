@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,10 +37,14 @@ type Job struct {
 	Said                                      []string // the IDs of the messages that are in Words
 	Network, Socket, Secrets, SecretsDir, App string
 	Runtime, Model, Identity, Proxy           string
-	ExtraRuntime, ExtraIdentity, ExtraProxy   string
-	CPUs, Memory                              string // the installation's limits; "": none set
-	Folder                                    string // the project's folder on the host; "": the one the image names
+	Extras                                    []JobRuntime
+	SignedIn                                  []string // who has signed in; nil: not told, empty: nobody
+	CPUs, Memory                              string   // the installation's limits; "": none set
+	Folder                                    string   // the project's folder on the host; "": the one the image names
 }
+
+// JobRuntime is one runtime beside the primary, with its two images.
+type JobRuntime struct{ Name, Identity, Proxy string }
 
 // Args are the docker arguments that start the job.
 func (j Job) Args() []string {
@@ -51,8 +56,11 @@ func (j Job) Args() []string {
 	if j.Words != "" { // no value here: it is taken from the client's environment (Env)
 		args = slices.Insert(args, slices.Index(args, j.App), "--env="+SayEnv)
 	}
-	if j.ExtraRuntime != "" {
-		args = append(args, "--extra-runtime="+j.ExtraRuntime, "--extra-identity-image="+j.ExtraIdentity, "--extra-proxy-image="+j.ExtraProxy)
+	for _, x := range j.Extras {
+		args = append(args, "--extra-runtime="+x.Name, "--extra-identity-image="+x.Identity, "--extra-proxy-image="+x.Proxy)
+	}
+	if j.SignedIn != nil {
+		args = append(args, "--signed-in="+strings.Join(j.SignedIn, ","))
 	}
 	if j.CPUs != "" {
 		args = append(args, "--sandbox-cpus="+j.CPUs)
@@ -184,14 +192,29 @@ func (d Docker) byProject(ctx context.Context, project string) (map[string][]Ima
 // talkShown is how much of the end of a conversation is shown.
 const talkShown = 256 << 10
 
+// The page's reader (openweb) knows who speaks in two ways, and the cut follows them: up to the line FormMark by
+// the heads of earlier releases, after it by FormSpeaker, whose group 2 is the user's name.
+var FormSpeaker = regexp.MustCompile(`^(the user(?: ([a-z0-9._-]{1,64}|@host))?|the agent asks|the agent|Underswell's repeat|Underswell's notice):(?: |$)`)
+
+var earlierSpeaker = regexp.MustCompile("^(the user: |the agent asks: |the agent: |Underswell's repeat:)")
+
+// speakerAwk keeps in who the speaker of the last line before the cut that names one, in the same two ways: marked
+// says that the line FormMark is past. No awk of an image needs intervals here, and \047 is the apostrophe.
+const speakerAwk = `function head() { who = substr($0, 1, index($0, ":") - 1) } ` +
+	`o < c && !marked && /^(the user: |the agent asks: |the agent: |Underswell\047s repeat:)/ { head() } ` +
+	`o < c && marked && (/^(the user( @host)?|the agent asks|the agent|Underswell\047s (repeat|notice)):( |$)/ || ` +
+	`/^the user [a-z0-9._-]+:( |$)/ && index($0, ":") <= 74) { head() }`
+
 // Conversation is the end of the conversation that an image holds; an image without one holds "". The image is asked
-// for the file's length, where its first whole line of the form starts, and one byte more than is shown, which says
-// whether the cut splits a line. A part that fails, or an answer that is not all of it, is an error.
+// for the file's length, where its first whole line of the form starts, who speaks in the entry that the cut is in,
+// and one byte more than is shown, which says whether the cut splits a line. A part that fails, or an answer that is not all of it, is an error.
 func (d Docker) Conversation(ctx context.Context, image string) (string, error) {
 	shown := strconv.Itoa(talkShown + 1)
-	out, err := d.most(talkShown+64).run(ctx, nil, "run", "--rm", "--network=none", "--entrypoint=sh", image, "-c",
+	out, err := d.most(talkShown+256).run(ctx, nil, "run", "--rm", "--network=none", "--entrypoint=sh", image, "-c",
 		"set -e; [ -e "+talkFile+" ] || { echo 0 -1; exit 0; }; n=$(wc -c <"+talkFile+"); "+
-			"at=$(LC_ALL=C awk '$0 == \""+FormMark+"\" { print o+0; exit } { o += length($0) + 1 }' "+talkFile+"); "+
+			"at=$(LC_ALL=C awk -v c=$((n-"+strconv.Itoa(talkShown)+")) '"+speakerAwk+" "+
+			"$0 == \""+FormMark+"\" { marked = 1; if (at == \"\") at = o+0 } { o += length($0) + 1 } "+
+			"END { print (at == \"\" ? -1 : at), who }' "+talkFile+"); "+
 			"echo $n ${at:--1}; tail -c "+shown+" "+talkFile)
 	if errors.Is(err, errTooMuch) {
 		return "the conversation cannot be shown: " + errTooMuch.Error() + "\n", nil
@@ -201,6 +224,7 @@ func (d Docker) Conversation(ctx context.Context, image string) (string, error) 
 	}
 	head, text, ok := strings.Cut(out, "\n")
 	var size, mark int
+	parts := append(strings.SplitN(head, " ", 3), "", "")
 	if _, err := fmt.Sscan(head, &size, &mark); !ok || err != nil || len(text) != min(size, talkShown+1) {
 		return "", errors.New("the conversation could not be read whole")
 	}
@@ -214,7 +238,18 @@ func (d Docker) Conversation(ctx context.Context, image string) (string, error) 
 		_, rest, _ := strings.Cut(text, "\n")
 		cut, text = cut+len(text)-len(rest), rest
 	}
-	if mark >= 0 && mark < cut { // the line of the form stands in the part left out
+	first, _, _ := strings.Cut(text, "\n")
+	marked, speaker := mark >= 0 && mark < cut, earlierSpeaker
+	if marked {
+		speaker = FormSpeaker
+	}
+	if who := parts[2]; who != "" && first != FormMark && !speaker.MatchString(first) { // the entry keeps its speaker
+		if marked {
+			text = strings.TrimPrefix(text, "  ")
+		}
+		text = who + ": " + text
+	}
+	if marked { // the line of the form stands in the part left out
 		text = FormMark + "\n" + text
 	}
 	return text, nil

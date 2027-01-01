@@ -40,7 +40,7 @@ type Calls struct {
 
 // NewCalls returns a call decoder for "claude" or "codex".
 func NewCalls(runtime string) (*Calls, error) {
-	if runtime != "claude" && runtime != "codex" && runtime != "opencode" {
+	if runtime != "claude" && runtime != "codex" && runtime != "opencode" && runtime != "copilot" {
 		return nil, fmt.Errorf("termobs: unknown runtime %q", runtime)
 	}
 	return &Calls{runtime: runtime, byID: map[string]int{}, skipped: map[string]bool{}}, nil
@@ -92,6 +92,10 @@ func (c *Calls) Line(line []byte) {
 	}
 	if c.runtime == "opencode" {
 		c.opencode(line)
+		return
+	}
+	if c.runtime == "copilot" {
+		c.copilot(line)
 		return
 	}
 	var ev callEvent

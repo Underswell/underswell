@@ -71,3 +71,35 @@ var opencodeARM64Pin = map[string]string{
 	"NPM_INTEGRITY":       "sha512-WnlZe6BgxKMeauniWrfiKNSq2tkz4FGwAdsBMeN5WPwsxURVu6Qm2eQuv1SvmJYGEmNKxyVfX3m1worvcP+c9Q==",
 	"NPM_MEMBER":          "package/bin/opencode",
 }
+
+// copilotPin is images/copilot.pin, key by key. No provider of the table is named copilot yet, so
+// no login or upgrade reads it.
+var copilotPin = map[string]string{
+	"VERSION":             "1.0.129",
+	"SHA256":              "d1eadd609a339dfd7131a677b375885dee1eeedf27fffe93c06a40d1db0a5bb3",
+	"GITHUB_URL":          "https://github.com/github/copilot-cli/releases/download/v1.0.129/copilot-linux-x64.tar.gz",
+	"GITHUB_ASSET":        "copilot-linux-x64.tar.gz",
+	"GITHUB_ASSET_SHA256": "b505a3226876543e5f24a20fe00916b80ece8d349a78e7ab6d37dcb368bddf87",
+	"GITHUB_MEMBER":       "copilot",
+	"NPM_VERSION":         "1.0.129",
+	"NPM_URL":             "https://registry.npmjs.org/@github/copilot-linux-x64/-/copilot-linux-x64-1.0.129.tgz",
+	"NPM_INTEGRITY":       "sha512-1LcDFLzfkcIRhGK4nyaPLaASjb28THwld+Q1ZLLihVL1ok1AjRk0y7BRzvVvaefQnd1nDTAybAuq/6/XGqw8Rw==",
+	"NPM_MEMBER":          "package/copilot",
+}
+
+// copilotARM64Pin is images/arm64/copilot.pin, key by key.
+var copilotARM64Pin = map[string]string{
+	"VERSION":             "1.0.129",
+	"SHA256":              "c32e59c1b1b881c8110b4fd6a80d3cb0069374a5f21741fb6e0fe75fa8016d71",
+	"GITHUB_URL":          "https://github.com/github/copilot-cli/releases/download/v1.0.129/copilot-linux-arm64.tar.gz",
+	"GITHUB_ASSET":        "copilot-linux-arm64.tar.gz",
+	"GITHUB_ASSET_SHA256": "cf54443fc1a324fa72eb1a5a94f22f622252b54bf43af7c9d8e892f155ea6701",
+	"GITHUB_MEMBER":       "copilot",
+	"NPM_VERSION":         "1.0.129",
+	"NPM_URL":             "https://registry.npmjs.org/@github/copilot-linux-arm64/-/copilot-linux-arm64-1.0.129.tgz",
+	"NPM_INTEGRITY":       "sha512-5kkwnnEWwznzaC6Bc/75+a9K6KQXs2bPmi30ga4cdiyp9AAinluh3ewnQLq7Qs65U1MC8Ro8HQE56+LwDMvmZA==",
+	"NPM_MEMBER":          "package/copilot",
+}
+
+// copilotAllowlist are the two hosts of images/proxy/allowlist.copilot.
+var copilotAllowlist = []string{"api.github.com:443", "api.individual.githubcopilot.com:443"}

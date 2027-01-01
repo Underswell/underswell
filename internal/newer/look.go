@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const latest = "https://github.com/Underswell/underswell/releases/latest"
+const latest = Releases + "/latest"
 
 // looker holds what the last look found. A look sends no body, no cookie and nothing that names
 // this installation, and follows no redirect.

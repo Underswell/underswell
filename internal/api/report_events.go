@@ -38,6 +38,7 @@ type reportEvent struct {
 	Checks                                     []string
 	Seconds                                    float64
 	Ordinal                                    int
+	AlreadyThere                               bool // a landing found made: nobody who asked made it
 }
 
 // failedChecks are the gates a verdict's gates record ({gate, passed, reason} each) did not pass; nil when unreadable.

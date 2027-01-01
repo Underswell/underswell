@@ -22,10 +22,10 @@ type boundRevision struct {
 	entries []models.Entry
 }
 
-// judgeSelection compares the attempt's one decoded entry with its settled model, its product's key, its
-// step's role and the revision its task binds.
+// judgeSelection compares the attempt's one decoded entry with its settled model (models.Answers: Copilot
+// chooses for itself behind copilot/auto), its product's key, its step's role and the revision its task binds.
 func judgeSelection(j *judgment, s evidence.ModelSelection, model, role string, b boundRevision) {
-	if s.Model != model {
+	if !models.Answers(s.Runtime, s.Model, model) {
 		j.fail("model check: the entry names model %s, the attempt settled with %s", s.Model, model)
 	}
 	if s.Product != j.p.Key || s.Role != role {

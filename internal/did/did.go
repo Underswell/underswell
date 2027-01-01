@@ -66,6 +66,11 @@ const (
 	MailPairMade        Act = "mail_pair_made"
 	MailPairReplaced    Act = "mail_pair_replaced"
 	MailPairDropped     Act = "mail_pair_dropped"
+	ModelAdded          Act = "model_added"
+	ModelRenamed        Act = "model_renamed"
+	ModelRemoved        Act = "model_removed"
+	ModelAsked          Act = "model_asked"    // a proof of a name was asked for
+	ModelUnproven       Act = "model_unproven" // it was asked and did not answer as needed
 )
 
 // Acts is the closed list, whole.
@@ -77,7 +82,8 @@ func Acts() []Act {
 		MachineRemoved, MachineAccepted, PlannerSwitchSet, ModelsSet, SandboxLimitsSet, ExclusionsSet, ImageTrustSet,
 		SourceAdded, SourceChanged, SourceRemoved, SourceSecretSet, SourceChecked, BosunWritten, VesselJobMade,
 		VesselJobCancelled, VesselJobAbandoned, RunnerRegistered, RunnerRetired, RunnerTokenMade, RunnerTokenRevoked,
-		MailSet, MailRemoved, MailTestSent, MailPairMade, MailPairReplaced, MailPairDropped}
+		MailSet, MailRemoved, MailTestSent, MailPairMade, MailPairReplaced, MailPairDropped,
+		ModelAdded, ModelRenamed, ModelRemoved, ModelAsked, ModelUnproven}
 }
 
 // Outcome is how a piece of work ended, said by the part that did it. Nothing said reads Unknown.

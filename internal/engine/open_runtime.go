@@ -11,6 +11,8 @@ import (
 
 	"underswell/internal/bridgetools"
 	"underswell/internal/codexrun"
+	"underswell/internal/copilotrun"
+	"underswell/internal/models"
 	"underswell/internal/opencoderun"
 	"underswell/internal/product"
 	"underswell/internal/sandbox"
@@ -55,14 +57,23 @@ func (r openRuntime) IdentityRunArgs(s IdentitySpec, check sandbox.MountChecker)
 			return nil, err
 		}
 		return promptLater(args), nil
-	case "opencode": // the open configuration, named by the same variable, and the setup that asks for it
-		for i := range args {
-			if args[i] == "--env=OPENCODE_CONFIG="+opencoderun.ConfigPath {
-				args[i] = "--env=OPENCODE_CONFIG=" + opencoderun.OpenConfigPath
-			}
-		}
+	case "opencode": // the same files, the configuration with the open list
 		last := len(args) - 3 // the script, before "sh" and the prompt
-		args[last] = strings.Replace(args[last], opencoderun.SetupScript(), opencoderun.OpenSetupScript(), 1)
+		closed, err := ocScript(s.Model, false)
+		if err != nil {
+			return nil, err
+		}
+		open, err := ocScript(s.Model, true)
+		if err != nil {
+			return nil, err
+		}
+		args[last] = strings.Replace(args[last], closed, open, 1)
+		return promptLater(args), nil
+	case "copilot": // the same identity, the launcher's open launch
+		args, err = copilotIdentityRunArgs("open", s, check)
+		if err != nil {
+			return nil, err
+		}
 		return promptLater(args), nil
 	}
 	return nil, errors.New("the " + r.Name() + " runtime has no open mode yet")
@@ -86,16 +97,25 @@ func promptLater(args []string) []string {
 	return args
 }
 
+// handCut is a handing over of the prompt that did not end well: whether the CLI has it is not known.
+type handCut struct{ error }
+
 // givePrompt hands a started identity container the prompt that its script waits for.
 func (e *Engine) givePrompt(ctx context.Context, a *attempt) error {
 	res, err := e.cfg.Docker.Run(ctx, strings.NewReader(product.PromptOf(a.preamble, a.task.Instruction)),
 		"exec", "--interactive", IdentityName(a.id), "sh", "-c", promptTake)
 	if err != nil {
+		said := res.Stderr + err.Error() // Docker's own answer, before any word of the provider's record
 		why := ""
 		if a.runtime().Name() == "opencode" { // an image without the open configuration has ended and said why
 			why = e.stderrTail(ctx, a)
 		}
-		return fmt.Errorf("give the prompt: %w: %s%s", err, strings.TrimSpace(res.Stderr), why)
+		err = fmt.Errorf("give the prompt: %w: %s%s", err, strings.TrimSpace(res.Stderr), why)
+		// Only an exec that the daemon never ran proves that the prompt was not delivered.
+		if ctx.Err() == nil && (strings.Contains(said, "not running") || strings.Contains(said, "No such container")) {
+			return err
+		}
+		return handCut{err}
 	}
 	return nil
 }
@@ -108,15 +128,24 @@ func (r openRuntime) Watch(rd io.Reader, model string, kill func(streamwatch.Vio
 		return codexrun.OpenWatch(rd, model, kill)
 	case "opencode":
 		return opencoderun.OpenWatch(rd, model, kill)
+	case "copilot":
+		return copilotrun.OpenWatch(rd, model, kill)
 	}
 	return streamwatch.WatchModel(rd, bridgetools.ExpectedInitToolsFor(true), model, kill)
+}
+
+// SetupOfTurn judges an OpenCode run for the model asked; the others as Setup.
+func (r openRuntime) SetupOfTurn(model string, stderr func() string) *SetupRecord {
+	if r.Name() == "opencode" {
+		return ocJudge(model, true, stderr())
+	}
+	return r.Setup(stderr)
 }
 
 // Setup judges the recorded configuration of a Codex or OpenCode run against the open one.
 func (r openRuntime) Setup(stderr func() string) *SetupRecord {
 	if r.Name() == "opencode" {
-		payload, problem := opencoderun.CheckOpenSetup(stderr())
-		return &SetupRecord{Kind: KindMCPConfig, Subject: SubjectOpenCodeSetup, Payload: payload, Problem: problem}
+		return ocJudge(models.OpenCodeLadder()[0], true, stderr())
 	}
 	rec := r.Runtime.Setup(stderr)
 	if rec == nil || r.Name() != "codex" {

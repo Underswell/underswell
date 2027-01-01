@@ -50,7 +50,7 @@ var refusals = []struct {
 	{authstate.ErrFirstAccountStays, http.StatusConflict, "the first account cannot be removed"},
 	{authstate.ErrNoSession, http.StatusUnauthorized, "not authenticated"},
 	{authstate.ErrAccountChanged, http.StatusConflict, "your account changed meanwhile, try again"},
-	{authstate.ErrFirstAccountLink, http.StatusConflict, "only the machine can make a password link for the first account"},
+	{authstate.ErrFirstAccountLink, http.StatusConflict, "another person cannot make a password link for the first account: it is made on the machine with underswell password-link, or by \"I forgot\" when its address is confirmed"},
 }
 
 // peopleFail answers a refusal with its sentence. Anything else is logged by the class of its cause only: an error of

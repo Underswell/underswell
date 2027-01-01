@@ -32,6 +32,7 @@ type Env struct {
 	Resolve func(folder string) (string, error) // the folder with its links resolved; nil: filepath.EvalSymlinks
 
 	Terminal func() bool                                   // is the command's stdin a terminal
+	Locale   string                                        // the person's locale, as LC_ALL, LC_MESSAGES or LANG say it
 	Line     func(ctx context.Context) string              // one line that the user types; "": the user leaves
 	Attach   func(ctx context.Context, c Cmd) (int, error) // run c on the command's own terminal; its exit code
 

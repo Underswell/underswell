@@ -55,10 +55,13 @@ for list in "${lists[@]}"; do
 done
 [[ " ${files[*]} " != *" install-mac.sh "* ]] || grep -q -F -- ":-$url}" "$dist/install-mac.sh" ||
   stop "$dist/install-mac.sh does not download from $url: nothing is published"
+# a version with a suffix is a prerelease: else GitHub would name it its latest, which the notice and underswell upgrade ask
+pre=""
+[[ "$version" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]] || pre=" --prerelease"
 if [[ "$url" =~ ^https://github.com/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/releases/download/ ]]; then
   target=""
   [ "$commit" = unknown ] || target=" --target $commit"
-  commands+=("gh release create $version ${files[*]/#/$dist/} $dist/SHA256SUMS --repo ${BASH_REMATCH[1]} --title $version --notes-file $dist/release.txt$target")
+  commands+=("gh release create $version ${files[*]/#/$dist/} $dist/SHA256SUMS --repo ${BASH_REMATCH[1]} --title $version --notes-file $dist/release.txt$target$pre")
 else
   echo "URL is not a GitHub release address ($url): the files of $dist are to be placed there by hand"
 fi

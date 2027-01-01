@@ -32,7 +32,7 @@ mkdir -p "$data/releases"
 work="$(mktemp -d "$data/releases/.$version.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 for f in "$command" SHA256SUMS "$images" release.txt; do
-  curl --proto '=https,file' -fsSL -o "$work/$f" "$url/$f" || stop "$f could not be downloaded from $url; nothing was installed"
+  curl --proto '=https,file' --speed-limit 1 --speed-time 60 -fsSL -o "$work/$f" "$url/$f" || stop "$f could not be downloaded from $url; nothing was installed"
 done
 for f in "$command" "$images" release.txt; do
   want="$(grep -E "^[0-9a-f]{64}  $f\$" "$work/SHA256SUMS" | cut -d' ' -f1)"
@@ -51,7 +51,7 @@ if [ -n "$lines$named" ]; then
   { [ -n "$want" ] && [ "$lines" = "$want  console.tar.gz" ] && [ -n "$digest" ] && [ "$named" = "CONSOLE=$digest" ]; } ||
     stop "release.txt and SHA256SUMS do not agree about the console; nothing was installed"
   command -v tar > /dev/null || stop "tar is needed and was not found"
-  curl --proto '=https,file' -fsSL -o "$work/console.tar.gz" "$url/console.tar.gz" || stop "console.tar.gz could not be downloaded from $url; nothing was installed"
+  curl --proto '=https,file' --speed-limit 1 --speed-time 60 -fsSL -o "$work/console.tar.gz" "$url/console.tar.gz" || stop "console.tar.gz could not be downloaded from $url; nothing was installed"
   got="$(sha256sum < "$work/console.tar.gz" | cut -d' ' -f1)"
   [ "$got" = "$want" ] || stop "the download console.tar.gz has SHA-256 $got, SHA256SUMS says $want; nothing was installed"
   names="$(tar -tzf "$work/console.tar.gz")" && kinds="$(tar -tvzf "$work/console.tar.gz")" || stop "console.tar.gz cannot be read; nothing was installed"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -56,7 +57,7 @@ func openJobStart(ctx context.Context, env Env, name, job, words string, said ..
 		return "", err
 	}
 	if m.Primary.Name == "" {
-		return "", errors.New("no provider is signed in: run underswell login codex (or claude) first")
+		return "", errNoProvider
 	}
 	// Under the upgrade's lock, with the journal read under it: an upgrade or a rollback gets no job beside it.
 	unlock, err := holdSwitch(env)
@@ -105,12 +106,18 @@ func openJob(env Env, name, job, words string, said ...string) openimage.Job {
 	_, limits := openDocker(env)
 	p := m.primary()
 	rec, _, _ := loadOpenRecord(env, name) // without a record the job takes the folder that the image names
+	var extras []openimage.JobRuntime
+	for _, x := range m.extras() {
+		extras = append(extras, openimage.JobRuntime{Name: x.Name, Identity: x.Identity, Proxy: x.Proxy})
+	}
 	return openimage.Job{Folder: rec.Folder, Name: job, Project: name, Words: words, Said: said, Network: "container:" + netContainer, Socket: env.Socket,
 		Secrets: "uw-secrets", SecretsDir: secretsDir, App: m.App, Runtime: p.Name, Model: unitModel[p.Name], Identity: p.Identity, Proxy: p.Proxy,
-		ExtraRuntime: m.Extra.Name, ExtraIdentity: m.Extra.Identity, ExtraProxy: m.Extra.Proxy, CPUs: limits.CPUs, Memory: limits.Memory}
+		Extras: extras, CPUs: limits.CPUs, Memory: limits.Memory}
 }
 
 var errJobTaken = errors.New("a job is already working on this project")
+
+var errNoProvider = errors.New("no provider is signed in: run underswell login codex (or claude) first")
 
 // openDaemon is the docker command of the installation as openimage asks for it.
 func openDaemon(env Env) openimage.Command {
@@ -139,12 +146,15 @@ func openFollow(ctx context.Context, std IO, env Env, name string, start bool, w
 	if err != nil {
 		return err
 	}
-	stays, sent := "", false
+	stays, sent, mine, unhanded := "", false, "", true // unhanded: no job was given the words of this command
 	defer func() {
 		if stays != "" {
 			failed = openimage.Stays(failed, stays)
 		}
-		if sent {
+		switch {
+		case sent && unhanded && errors.As(failed, new(notHanded)):
+			failed = openimage.NotGiven(failed)
+		case sent:
 			failed = openimage.Unsure(failed, name)
 		}
 	}()
@@ -161,7 +171,7 @@ func openFollow(ctx context.Context, std IO, env Env, name string, start bool, w
 		if err != nil {
 			return err
 		}
-		said = []openimage.Message{m}
+		said, mine = []openimage.Message{m}, m.ID
 	}
 	for {
 		err := openRound(ctx, std, env, name, said)
@@ -172,6 +182,12 @@ func openFollow(ctx context.Context, std IO, env Env, name string, start bool, w
 		waiting, werr := openPending(ctx, env, name)
 		if werr != nil || len(waiting) == 0 {
 			return errors.Join(err, werr)
+		}
+		for _, m := range waiting {
+			if m.Noticed {
+				fmt.Fprintf(std.Stdout, "a message %d bytes long is over the limit and is kept whole: read it with "+
+					"underswell project status %s or on the project's page\n", len(m.Words), name)
+			}
 		}
 		if held, herr := openimage.Held(ctx, do, job); herr != nil || held {
 			return errors.Join(err, herr)
@@ -186,6 +202,9 @@ func openFollow(ctx context.Context, std IO, env Env, name string, start bool, w
 		if state != "" {
 			given, serr = openimage.Carried(ctx, do, id)
 		}
+		// Still waiting and not in that job's hands: a refusal from here on did not hand them over.
+		unhanded = state != "" && !slices.Contains(given, mine) &&
+			slices.ContainsFunc(waiting, func(m openimage.Message) bool { return m.ID == mine })
 		if serr != nil || !openimage.News(waiting, given) {
 			return errors.Join(err, serr)
 		}
@@ -215,8 +234,12 @@ func openShow(ctx context.Context, std IO, env Env, name string) error {
 		}
 	}
 	for _, m := range waiting {
-		if !slices.Contains(given, m.ID) {
-			fmt.Fprintln(std.Stdout, "waiting for the agent:", m.Words)
+		if m.Kept() || !slices.Contains(given, m.ID) {
+			how := "waiting for the agent:"
+			if m.Kept() { // an earlier release may have given it
+				how = "kept, over the limit for one message:"
+			}
+			fmt.Fprintln(std.Stdout, how, m.Words)
 		}
 	}
 	switch {
@@ -246,12 +269,28 @@ func openPending(ctx context.Context, env Env, name string) ([]openimage.Message
 	return openimage.Pending(ctx, do, job, had[len(had)-1].ID)
 }
 
+// notHanded is a refusal to start the next job: no job was given what waits.
+type notHanded struct{ error }
+
+func (n notHanded) Unwrap() error { return n.error }
+
 // openBegin removes the ended job and starts the next with what waits; errJobTaken: another one was started just
 // now, and what waits stays. The messages stay until an image holds them.
 func openBegin(ctx context.Context, env Env, name, job, state, id string) (string, error) {
 	waiting, err := openPending(ctx, env, name)
 	if err != nil {
 		return "", err
+	}
+	// Looked at before the earlier job goes.
+	if env.Images, err = chooseRuntimes(ctx, IO{Stdout: io.Discard}, env); err != nil {
+		return "", notHanded{err}
+	}
+	if env.Images.Primary.Name == "" { // nobody to start the next with: the ended job stays, with its log
+		return "", notHanded{errNoProvider}
+	}
+	// Looked at again: the job that ended just now may have left a refused container that stays.
+	if err := openimage.ReleaseRefused(ctx, openDaemon(env), job); err != nil {
+		return "", notHanded{err}
 	}
 	if state != "" {
 		if _, err := must(ctx, env.Runner, "remove the earlier job", docker("rm", "--force", id)); err != nil {
@@ -284,7 +323,12 @@ func openRound(ctx context.Context, std IO, env Env, name string, said []openima
 		}
 		if err != nil {
 			// The user reads why and says it again: kept too, it would be said twice.
-			return openimage.Undo(ctx, openDaemon(env), err, said...)
+			gone := openimage.Drop(ctx, openDaemon(env), said...)
+			var kept notHanded
+			if gone != nil && errors.As(err, &kept) { // it may still reach an agent
+				err = kept.error
+			}
+			return errors.Join(err, gone)
 		}
 	}
 	if running && len(said) > 0 {
@@ -308,7 +352,10 @@ func openRound(ctx context.Context, std IO, env Env, name string, said []openima
 		fmt.Fprintln(std.Stdout, "it keeps running; come back with: "+back)
 		return nil
 	case state != "exited 0":
-		fmt.Fprintln(std.Stdout, "to go on from where it stopped: underswell project open "+name)
+		// A refused turn that could not be set apart says itself what to do first.
+		if said, err := must(ctx, env.Runner, "read how the job ended", docker("logs", "--tail=20", id)); err != nil || !strings.Contains(said.Stdout+said.Stderr, openimage.NotApart) {
+			fmt.Fprintln(std.Stdout, "to go on from where it stopped: underswell project open "+name)
+		}
 		return nil
 	}
 	res, err := must(ctx, env.Runner, "read the job's result", docker("logs", "--tail=1", id))

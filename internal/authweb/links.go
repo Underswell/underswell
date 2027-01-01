@@ -146,7 +146,7 @@ func (h *handler) tellFormerAddress(ctx context.Context, done auth.Confirmed) {
 func (h *handler) confirmAtEntry(ctx context.Context, accountID string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailWait)
 	defer cancel()
-	if ready, _ := h.mailReady(ctx); !ready {
+	if ready, _ := h.mailReady(ctx); !ready || h.noPage(ready) {
 		return
 	}
 	link, err := h.svc.AskConfirmation(ctx, accountID)

@@ -26,7 +26,7 @@ escríbala dos veces. Su usuario es `underswell`. Anote los dos.
 La dirección sirve una sola vez, durante una hora; `underswell up` da una nueva. Si usted ya tenía una cuenta,
 conserva su usuario y su contraseña. Si prefiere la terminal: `underswell enroll`.
 
-**3. Conectar un proveedor de IA.** Elija uno de los tres proveedores (`claude`, `codex` u `opencode`). En el ejemplo usamos Claude.
+**3. Conectar un proveedor de IA.** Elija uno de los cuatro proveedores (`claude`, `codex`, `opencode` o `copilot`). En el ejemplo usamos Claude.
 
     underswell login claude
 
@@ -91,19 +91,21 @@ ejecuciones y leer qué comprobó realmente la prueba.
 
 ## Los proveedores
 
-El proveedor es quien pone la inteligencia artificial. Hay tres. La [guía de instalación](install.md) explica cada comando.
+El proveedor es quien pone la inteligencia artificial. Hay cuatro. La [guía de instalación](install.md) explica cada comando.
 
 | Comando | Qué necesita | Sirve para esta guía |
 |---|---|---|
 | `underswell login claude` | Una cuenta de Claude | Sí |
 | `underswell login codex` | Una cuenta de ChatGPT (Codex) | Sí |
 | `underswell login opencode` | Una clave de OpenCode | Sí |
+| `underswell login copilot` | Una cuenta de GitHub Copilot y un token | Sí |
 
 Con uno alcanza.
 
 **OpenCode**: elija OpenCode en la lista que aparece y pegue allí su clave. La clave queda en un volumen de Docker en su
-máquina. Para elegir su modelo, vea [la guía de instalación](install.md#5-su-proveedor). Underswell usa dos
-proveedores como máximo. Si Claude y Codex están conectados, OpenCode queda fuera.
+máquina. Para elegir su modelo, vea [la guía de instalación](install.md#5-su-proveedor).
+
+**GitHub Copilot**: le pide pegar un token. La [guía de instalación](install.md#github-copilot) muestra cómo crearlo.
 
 La terminal se usa para agregar un proyecto. Lo demás se hace en el navegador.
 

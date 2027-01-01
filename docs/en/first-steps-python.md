@@ -25,7 +25,7 @@ it twice. Your username is `underswell`. Write both down.
 The address works once, for one hour; `underswell up` gives a new one. If you already had an account, keep your
 username and password. If you prefer the terminal: `underswell enroll`.
 
-**3. Connect an AI provider.** Choose one provider (`claude`, `codex` or `opencode`). This example uses Claude.
+**3. Connect an AI provider.** Choose one provider (`claude`, `codex`, `opencode` or `copilot`). This example uses Claude.
 
     underswell login claude
 
@@ -90,19 +90,21 @@ read what the test actually checked.
 
 ## The providers
 
-The provider is who runs the AI. There are three. The [install guide](install.md) explains each command.
+The provider is who runs the AI. There are four. The [install guide](install.md) explains each command.
 
 | Command | What you need | Works with this guide |
 |---|---|---|
 | `underswell login claude` | A Claude account | Yes |
 | `underswell login codex` | A ChatGPT account (Codex) | Yes |
 | `underswell login opencode` | An OpenCode key | Yes |
+| `underswell login copilot` | A GitHub Copilot account and a token | Yes |
 
 One is enough.
 
 **OpenCode**: choose OpenCode in the list that appears, and paste your key there. The key stays in a Docker volume
-on your machine. To choose its model, see [the install guide](install.md#5-your-provider). Underswell uses two
-providers at most. If Claude and Codex are both connected, OpenCode is left out.
+on your machine. To choose its model, see [the install guide](install.md#5-your-provider).
+
+**GitHub Copilot**: it asks you to paste a token. The [install guide](install.md#github-copilot) shows how to make it.
 
 You use the terminal to add a project. You do the rest in the browser.
 

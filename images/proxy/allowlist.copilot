@@ -1,0 +1,9 @@
+# Allowlist of the Copilot sign-in's egress proxy (design of Copilot, section 2.4): exactly these two
+# entries. The program also asks for cafe., exp. and telemetry.individual hosts: refused, without harm.
+# A plan with a fee may use another host.
+
+# The check of the token and the account.
+api.github.com:443
+
+# The model calls.
+api.individual.githubcopilot.com:443

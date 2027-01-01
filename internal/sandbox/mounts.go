@@ -23,12 +23,16 @@ const CodexSessionVolume = "uw-codex-session"
 // mounts it (read-only), and nothing removes it.
 const OpenCodeSessionVolume = "uw-opencode-session"
 
+// CopilotSessionVolume is the Copilot CLI's session: the person's token, written only by the sign-in.
+// The same rule holds for it: only an identity container mounts it (read-only).
+const CopilotSessionVolume = "uw-copilot-session"
+
 // IsSessionVolume says whether name is one of the CLI session volumes: a vendor's volume of any
 // execution slot (SessionVolumeFor).
 func IsSessionVolume(name string) bool {
 	for slot := 1; slot <= MaxSessionSlots; slot++ {
 		if name == SessionVolumeFor(SessionVolume, slot) || name == SessionVolumeFor(CodexSessionVolume, slot) ||
-			name == SessionVolumeFor(OpenCodeSessionVolume, slot) {
+			name == SessionVolumeFor(OpenCodeSessionVolume, slot) || name == SessionVolumeFor(CopilotSessionVolume, slot) {
 			return true
 		}
 	}
@@ -39,10 +43,10 @@ func IsSessionVolume(name string) bool {
 // the ceiling of migration 017 (lanes delivery B; the engine pins the two equal).
 const MaxSessionSlots = 2
 
-// SessionVolumeFor is the session volume of a vendor's CLI (SessionVolume, CodexSessionVolume or OpenCodeSessionVolume)
-// for execution slot slot (lanes B: the same account signed in a second time, into its own volume): slot 0 or 1 is the
-// vendor's volume as it is today, slot k is "<volume>-<k>". Each is signed in only by the owner and mounted only by an
-// identity container.
+// SessionVolumeFor is the session volume of a vendor's CLI (SessionVolume, CodexSessionVolume, OpenCodeSessionVolume or
+// CopilotSessionVolume) for execution slot slot (lanes B: the same account signed in a second time, into its own
+// volume): slot 0 or 1 is the vendor's volume as it is today, slot k is "<volume>-<k>". Each is signed in only by the
+// owner and mounted only by an identity container.
 func SessionVolumeFor(volume string, slot int) string {
 	if slot <= 1 {
 		return volume

@@ -29,9 +29,12 @@ type Images struct {
 	Console     string // the console v2 bundle's build (console.go); empty: the embedded page and console v1
 	ConsoleDir  string // the placed copy of that bundle, which the application mounts read-only
 
-	Primary, Extra Connected // the runtimes the logins connected (runtimes.go); empty when none
-	// Providers names every provider with a usable session, separated by commas, for the console's page.
-	Providers string
+	Primary Connected   // the first runtime the logins connected (runtimes.go); empty when none
+	Extras  []Connected // every runtime after the primary, in the order they serve
+	// Providers names every provider with a usable session, separated by commas, for the console's page and
+	// the application. SessionsRead says the login records were read, so an empty Providers is nobody.
+	Providers    string
+	SessionsRead bool
 }
 
 // unreleased is the digest of a build that no release has filled yet.

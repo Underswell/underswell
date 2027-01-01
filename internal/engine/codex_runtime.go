@@ -24,12 +24,12 @@ func (Codex) IdentityImage() string         { return "uw-identity:codex" }
 func (Codex) ProxyImage() string            { return "uw-proxy:codex" }
 func (Codex) SessionVolume() string         { return sandbox.CodexSessionVolume }
 func (Codex) Models() []string              { return models.CodexLadder() }
-func (Codex) ValidateModel(id string) error { return models.ValidateCodexProduct(id) }
+func (Codex) ValidateModel(id string) error { return models.ValidateName("codex", id) }
 
 // IdentityRunArgs is the live launch of C9 B2. codex exec has no turn cap: MaxTurns is Claude's,
 // and the engine's run timeout bounds a Codex run.
 func (Codex) IdentityRunArgs(s IdentitySpec, check sandbox.MountChecker) ([]string, error) {
-	if err := models.ValidateCodexProduct(s.Model); err != nil {
+	if err := models.ValidateName("codex", s.Model); err != nil {
 		return nil, err
 	}
 	effort := s.Effort

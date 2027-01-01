@@ -25,6 +25,8 @@ type ConsoleFacts struct {
 	OpenProjects api.OpenProjects
 	// Machines is what the machines' routes act on; optional.
 	Machines api.Machines
+	// Models is what the routes of the list of models need beside the database.
+	Models api.ModelPorts
 	// LookedAt is the time of Bosun's last look; optional.
 	LookedAt func() (time.Time, bool)
 	// ListensTo is the name of the account Bosun listens to; optional.

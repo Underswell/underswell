@@ -42,6 +42,11 @@ type reportReads interface {
 	ReportLandings(ctx context.Context, project string, from, to time.Time) ([]storage.StoredLandingResult, error)
 }
 
+// modelRows is the read of the models a new choice may name.
+type modelRows interface {
+	ChoosableModels(ctx context.Context) ([]storage.ModelRow, error)
+}
+
 type readsHandler struct {
 	*handler
 	revs revisionReads // each nil until its reader has the read
@@ -49,6 +54,7 @@ type readsHandler struct {
 	open openAttempts
 	reps reportReads
 	bos  bosunReads
+	mods modelRows
 }
 
 // find takes the reads the settled reader and the progress reader have.
@@ -58,6 +64,7 @@ func (h *readsHandler) find(settled, progress any) *readsHandler {
 	h.open, _ = progress.(openAttempts)
 	h.reps, _ = settled.(reportReads)
 	h.bos, _ = settled.(bosunReads)
+	h.mods, _ = settled.(modelRows)
 	return h
 }
 
@@ -87,6 +94,15 @@ func consoleReadRoutes(h *readsHandler) []authweb.Route {
 	}, bosunRoutes(h)...)
 }
 
-func (h *readsHandler) catalog(w http.ResponseWriter, _ *http.Request, _ auth.Principal) {
-	writeJSON(w, http.StatusOK, catalogJSON(h.runtimes))
+func (h *readsHandler) catalog(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	if h.mods == nil {
+		unavailable(w)
+		return
+	}
+	rows, err := h.mods.ChoosableModels(r.Context())
+	if err != nil {
+		h.internal(w, "read the list of models", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, catalogJSON(rows, h.runtimes, h.signedIn))
 }

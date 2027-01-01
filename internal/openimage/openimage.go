@@ -183,6 +183,11 @@ func (d Docker) Start(ctx context.Context, image, container string, l Limits, en
 	return err
 }
 
+// Create is Start that says which container it made.
+func (d Docker) Create(ctx context.Context, image, container string, l Limits, env, cut []string, ports ...string) (string, error) {
+	return d.create(ctx, image, container, l, env, cut, ports...)
+}
+
 // create is Start, and gives the ID of the new container: what goes on with it acts on that, not on its name,
 // which another container may have taken meanwhile.
 func (d Docker) create(ctx context.Context, image, container string, l Limits, env, cut []string, ports ...string) (string, error) {

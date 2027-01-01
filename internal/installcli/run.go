@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // Run is the command: args are the arguments after the program name. It answers the exit code:
@@ -16,7 +17,9 @@ func Run(ctx context.Context, args []string, std IO, env Env) int {
 		printUsage(std.Stderr)
 		return ExitUsage
 	}
-	if env.Images, err = withSessions(env.Images, env.StateDir); err != nil {
+	// A record that does not read never keeps a repair, a stop or a look from working; up looks for itself,
+	// under the lock.
+	if env.Images, err = withSessions(env.Images, env.StateDir); err != nil && !slices.Contains([]string{"up", "login", "down", "status", "help", "version"}, c.Name) {
 		fmt.Fprintln(std.Stderr, "underswell:", err)
 		return ExitFailure
 	}

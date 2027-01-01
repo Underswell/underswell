@@ -28,7 +28,7 @@ func (e *Engine) patchGit(ctx context.Context, a *attempt, args ...string) (sand
 // its observation will not be made (readChange) or the run reported another model than its selection (checkReported).
 // The patch is read only for such an attempt: a passing attempt runs no git and keeps nothing.
 func (e *Engine) failing(a *attempt) bool {
-	return a.reason != "" || a.errored || a.explained != nil || a.verdict.Model != "" && a.sel.model != "" && a.verdict.Model != a.sel.model
+	return a.reason != "" || a.errored || a.explained != nil || a.otherAnswered()
 }
 
 // readPatch reads the final commit's change against the attempt's base in the sandbox, for recordPatch to keep if the attempt

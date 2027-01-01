@@ -85,8 +85,12 @@ func (h *readsHandler) reportRecords(w http.ResponseWriter, r *http.Request, _ a
 		if metric == MetricRuns && e.Seconds >= 0 {
 			seconds = e.Seconds
 		}
-		rows = append(rows, map[string]any{"id": e.ID, "task_id": orNull(e.TaskID), "at": stamp(e.At), "outcome": e.Outcome,
-			"route": orNull(e.Route), "account_id": orNull(e.Account), "requested_as": orNull(e.As), "phase": orNull(e.Phase), "checks": checks, "seconds": seconds})
+		row := map[string]any{"id": e.ID, "task_id": orNull(e.TaskID), "at": stamp(e.At), "outcome": e.Outcome,
+			"route": orNull(e.Route), "account_id": orNull(e.Account), "requested_as": orNull(e.As), "phase": orNull(e.Phase), "checks": checks, "seconds": seconds}
+		if e.AlreadyThere {
+			row["already_there"] = true
+		}
+		rows = append(rows, row)
 	}
 	writeJSON(w, http.StatusOK, p.json(map[string]any{"metric": metric, "total": len(match), "records": rows, "next_cursor": orNull(next)}))
 }

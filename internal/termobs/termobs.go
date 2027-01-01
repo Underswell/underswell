@@ -87,7 +87,7 @@ type Decoder struct {
 
 // NewDecoder returns a decoder for "claude" or "codex".
 func NewDecoder(runtime string) (*Decoder, error) {
-	if runtime != "claude" && runtime != "codex" && runtime != "opencode" {
+	if runtime != "claude" && runtime != "codex" && runtime != "opencode" && runtime != "copilot" {
 		return nil, fmt.Errorf("termobs: unknown runtime %q", runtime)
 	}
 	return &Decoder{runtime: runtime, msgState: MessageNone}, nil
@@ -119,6 +119,10 @@ func (d *Decoder) Line(line []byte) {
 	}
 	if d.runtime == "opencode" {
 		d.opencode(line)
+		return
+	}
+	if d.runtime == "copilot" {
+		d.copilot(line)
 		return
 	}
 	var ev event

@@ -52,6 +52,10 @@ func (h *handler) changeEmail(w http.ResponseWriter, r *http.Request, p auth.Pri
 		refuse(w, http.StatusServiceUnavailable, linkUnchecked)
 		return
 	}
+	if h.noPage(ready) {
+		refuse(w, http.StatusConflict, unopened)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), mailWait)
 	defer cancel()
 	link, err := h.svc.ChangeEmail(ctx, p, []byte(body.Password), source, body.Email, ready)

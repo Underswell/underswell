@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"underswell/internal/codexrun"
+	"underswell/internal/copilotrun"
 	"underswell/internal/models"
+	talk "underswell/internal/openwords"
 	"underswell/internal/product"
 	"underswell/internal/sandbox"
 	"underswell/internal/storage"
@@ -36,8 +39,12 @@ type OpenAgent struct {
 	Engine  *Engine
 	Project string
 	Entry   models.Entry
-	Usage   func(json.RawMessage) // what the CLI reports for a turn
-	Words   *string               // if set, it gets what the model said last in a turn
+	// SignedIn are the providers that somebody has signed in to; nil: not told.
+	SignedIn []string
+	Usage    func(json.RawMessage) // what the CLI reports for a turn
+	Words    *string               // if set, it gets what the model said last in a turn
+	// Lang is the language of the person's words, for the sentences the turn says itself.
+	Lang talk.Lang
 	// Live hears each message (says) and each command of the model while it works; nil: nobody.
 	Live func(says bool, text string)
 }
@@ -51,18 +58,21 @@ func (o OpenAgent) LastWords() string {
 }
 
 // lastWords reads the CLI's stream for the model's last message: codex's agent_message items, claude's result,
-// opencode's text parts.
+// opencode's text parts, Copilot's assistant.message with content.
 func lastWords(stream string) (words string) {
 	for _, line := range strings.Split(stream, "\n") {
 		var ev struct {
 			Type, Result string
 			Item         struct{ Type, Text string }
 			Part         struct{ Text string }
+			Data         struct{ Content string }
 		}
 		if json.Unmarshal([]byte(line), &ev) != nil {
 			continue
 		}
 		switch {
+		case ev.Type == "assistant.message" && ev.Data.Content != "":
+			words = ev.Data.Content
 		case ev.Type == "text" && ev.Part.Text != "":
 			words = ev.Part.Text
 		case ev.Type == "item.completed" && ev.Item.Type == "agent_message":
@@ -103,12 +113,28 @@ func TurnContainers(project string) []string {
 	return []string{IdentityName(turnID(project)), ProxyName(turnID(project))}
 }
 
+// Served says why no turn can be had with this entry, nil: one can.
+func (o OpenAgent) Served() error {
+	_, err := o.selection()
+	return err
+}
+
+// selection is the turn's, refused when nobody has signed in to its provider: an installation with no sign-in
+// still starts with a stand-in runtime.
+func (o OpenAgent) selection() (selection, error) {
+	sel, err := o.Engine.openSelection(o.Entry)
+	if err == nil && o.SignedIn != nil && !slices.Contains(o.SignedIn, sel.runtime) {
+		err = fmt.Errorf("%s has no sign-in on this installation: run underswell login %s", sel.runtime, sel.runtime)
+	}
+	return sel, err
+}
+
 // Work is one turn.
-func (o OpenAgent) Work(ctx context.Context, container, prompt string) error {
+func (o OpenAgent) Work(ctx context.Context, container, prompt string) (err error) {
 	e := o.Engine
 	a := &attempt{id: turnID(o.Project), prod: product.Product{Open: true, RunTimeout: openTurnLimit},
-		task: Task{Instruction: prompt}, sb: &sandbox.Sandbox{SockVolume: "uw-joined"}, joined: container}
-	sel, err := e.openSelection(o.Entry)
+		task: Task{Instruction: prompt}, openTurn: openTurn{turn: true, joined: container}, sb: &sandbox.Sandbox{SockVolume: "uw-joined"}}
+	sel, err := o.selection()
 	if err != nil {
 		return err
 	}
@@ -124,23 +150,48 @@ func (o OpenAgent) Work(ctx context.Context, container, prompt string) error {
 	defer func() {
 		rctx, cancel := detached(ctx)
 		defer cancel()
+		var left []string
 		for _, o := range e.removalOrder(a) {
-			args := []string{"rm", "--force", o.name}
+			args, look := []string{"rm", "--force", o.name}, []string{"inspect", o.name}
 			if o.kind == "network" {
-				args = []string{"network", "rm", o.name}
+				args, look = []string{"network", "rm", o.name}, []string{"network", "inspect", o.name}
 			}
-			e.docker(rctx, args...)
+			if _, failed := e.docker(rctx, args...); failed == nil {
+				continue
+			}
+			res, unseen := e.docker(rctx, look...)
+			if unseen != nil {
+				if said := res.Stderr + unseen.Error(); strings.Contains(said, "No such") || strings.Contains(said, "not found") {
+					continue // it was never made
+				}
+			}
+			left = append(left, o.name)
 		}
+		err = withLeft(err, left)
 	}()
-	if o.Live != nil { // the job's engine takes one turn at a time
-		plain := e.cfg.Streamer
+	// The job's engine takes one turn at a time.
+	plain := e.cfg.Streamer
+	defer func() { e.cfg.Streamer = plain }()
+	if o.Live != nil {
 		e.cfg.Streamer = liveStreamer{plain, o.Live}
-		defer func() { e.cfg.Streamer = plain }()
 	}
-	for _, step := range []func(context.Context, *attempt) error{e.createNetwork, e.startProxy, e.waitSocket, e.startIdentity, e.follow} {
+	var setup *SetupRecord
+	e.cfg.Streamer = setupStreamer{e.cfg.Streamer, func() { setup = e.liveSetup(ctx, a) }}
+	for _, step := range []func(context.Context, *attempt) error{e.createNetwork, e.startProxy, e.waitSocket, e.startIdentity} {
 		if err = step(ctx, a); err != nil {
 			break
 		}
+	}
+	var cut handCut
+	unsure := errors.As(err, &cut)
+	started := err == nil || unsure // the CLI has, or may have, its prompt: from here the turn is judged
+	switch {
+	case err == nil:
+		err = e.followTurn(ctx, a)
+	case unsure:
+		now, stop := context.WithCancel(ctx)
+		stop() // the turn is stopped at once, and what it did is read
+		_ = e.followTurn(now, a)
 	}
 	// A context of their own: a turn can be longer than the one made before it.
 	after, done := detached(ctx)
@@ -149,6 +200,53 @@ func (o OpenAgent) Work(ctx context.Context, container, prompt string) error {
 		out, _ := e.docker(after, "logs", IdentityName(a.id))
 		*o.Words = lastWords(out.Stdout)
 	}
+	var end turnClose
+	if started { // a broken rule wins over the time limit, a cancel and every other error
+		v := a.verdict
+		interrupted := err != nil || ctx.Err() != nil || a.timedOut || v.Violation != nil
+		end = e.refusal(after, a, setup, interrupted)
+	}
+	switch {
+	case end.refused != "":
+		return RefusedTurn{end.refused}
+	case end.unrun && unsure && ctx.Err() == nil:
+		return fmt.Errorf("%w; the model did not start, there is nothing to set apart", err)
+	case end.unrun:
+		return errors.New("the turn was stopped while the model was still being set up: the model did not start, there is nothing to set apart")
+	}
+	err = o.ended(ctx, after, a, err)
+	if started {
+		o.sayWhoAnswered(ctx, after, a)
+	}
+	switch {
+	case end.unread == nil:
+	case err == nil:
+		err = fmt.Errorf("the end of the turn could not be checked: %w", end.unread)
+	default:
+		err = fmt.Errorf("%w; the end of the turn could not be checked: %v", err, end.unread)
+	}
+	return err
+}
+
+// withLeft tells with the turn's end what of the turn could not be taken away.
+func withLeft(err error, left []string) error {
+	if len(left) == 0 {
+		return err
+	}
+	said := "these could not be taken away and may still be there: " + strings.Join(left, ", ")
+	var refused RefusedTurn
+	switch {
+	case errors.As(err, &refused):
+		return RefusedTurn{refused.Why + "; " + said}
+	case err == nil:
+		return errors.New(said)
+	}
+	return fmt.Errorf("%w; %s", err, said)
+}
+
+// ended is what a turn that counts gives: nil, or why it ended badly.
+func (o OpenAgent) ended(ctx, after context.Context, a *attempt, err error) error {
+	e := o.Engine
 	if err != nil {
 		return err
 	}
@@ -156,6 +254,12 @@ func (o OpenAgent) Work(ctx context.Context, container, prompt string) error {
 		return err
 	}
 	if a.verdict.Violation == nil && !a.killed {
+		if why := e.copilotWhy(after, a); why != nil {
+			if v := a.verdict.Result; o.Usage != nil && v != nil && v.Usage != nil {
+				o.Usage(v.Usage)
+			}
+			return why
+		}
 		if err := e.openCodeTurnFault(after, a); err != nil {
 			return err
 		}
@@ -176,19 +280,24 @@ func (o OpenAgent) Work(ctx context.Context, container, prompt string) error {
 	return nil
 }
 
-// openCodeTurnFault judges an OpenCode turn's setup record and its container's exit as judge does for an attempt.
-// Claude's and Codex's turns are judged by their stream alone.
+// copilotWhy is its judge's sentence for a Copilot turn that ended badly, else nil. It goes before the exit code,
+// which is 1 for each of them.
+func (e *Engine) copilotWhy(ctx context.Context, a *attempt) error {
+	if v := a.verdict.Result; a.runtime().Name() == "copilot" && v != nil && v.IsError {
+		logs, _ := e.cfg.Docker.Run(ctx, nil, "logs", IdentityName(a.id))
+		if why, ok := copilotrun.StderrWhy(logs.Stderr); ok && why.Kind == "cut" { // no setup problem tells a network fault
+			return errors.New(why.En)
+		}
+		return errors.New(v.Subtype)
+	}
+	return nil
+}
+
+// openCodeTurnFault judges an OpenCode or Copilot turn's container's exit as judge does for an attempt. Claude's and
+// Codex's turns have no such judgement.
 func (e *Engine) openCodeTurnFault(ctx context.Context, a *attempt) error {
-	if a.runtime().Name() != "opencode" {
+	if n := a.runtime().Name(); n != "opencode" && n != "copilot" {
 		return nil
-	}
-	logs, err := e.cfg.Docker.Run(ctx, nil, "logs", IdentityName(a.id))
-	if err != nil {
-		return fmt.Errorf("setup: the identity's log was not read: %w", err)
-	}
-	rec := a.runtime().Setup(func() string { return logs.Stderr })
-	if rec.Problem != "" {
-		return fmt.Errorf("setup: %s", rec.Problem)
 	}
 	state, err := e.docker(ctx, "inspect", "--format", "{{.State.Running}}", IdentityName(a.id))
 	if err != nil {
@@ -218,8 +327,8 @@ func (e *Engine) openSelection(entry models.Entry) (selection, error) {
 	}
 	rt, ok := runtimeOf(runtimesOf(e.cfg), entry.Runtime)
 	if !ok {
-		return selection{}, fmt.Errorf("the model for \"Talking with your projects\" is on %s, which this server does not run; "+
-			"in Models, assign one of its runtimes to it", entry.Runtime)
+		return selection{}, fmt.Errorf("the model for \"Talking with your projects\" is on %s, which has no sign-in that this "+
+			"server can use: run underswell login %s, or in Models assign one of its other runtimes to it", entry.Runtime, entry.Runtime)
 	}
 	effort := entry.Effort
 	if entry.Runtime == "codex" && effort == "" {

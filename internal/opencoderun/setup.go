@@ -52,7 +52,7 @@ func CheckOpenSetup(stderr string) (map[string]any, string) {
 	if slices.Contains(strings.Split(stderr, string(rune(10))), noOpenConfig) {
 		return map[string]any{"open_configuration": "absent"}, strings.TrimPrefix(noOpenConfig, "uw: ")
 	}
-	return checkSetup(stderr, OpenConfig)
+	return checkSetup(stderr, models.OpenCodeLadder()[0], OpenConfig)
 }
 
 // nl is the two characters that printf and tr read as a newline.
@@ -64,9 +64,11 @@ func sq(s string) string { return "'" + s + "'" }
 // CheckSetup reads the setup lines of the identity's stderr. It returns the record's payload and a
 // problem, "" when the setup is the fixed one: version PinnedVersion, the fixed configuration for the
 // ladder's model, exactly the ladder as the models the CLI can resolve, and the key file present.
-func CheckSetup(stderr string) (map[string]any, string) { return checkSetup(stderr, Config) }
+func CheckSetup(stderr string) (map[string]any, string) {
+	return checkSetup(stderr, models.OpenCodeLadder()[0], Config)
+}
 
-func checkSetup(stderr string, fixed func(string) ([]byte, error)) (map[string]any, string) {
+func checkSetup(stderr, model string, fixed func(string) ([]byte, error)) (map[string]any, string) {
 	found := map[string][]string{}
 	for _, line := range strings.Split(stderr, string(rune(10))) {
 		for _, m := range []string{MarkerVersion, MarkerConfig, MarkerModels, MarkerKey} {
@@ -97,15 +99,15 @@ func checkSetup(stderr string, fixed func(string) ([]byte, error)) (map[string]a
 		} else {
 			payload["configuration_unparsed"] = cut(v)
 		}
-		if err := checkEffective([]byte(v), models.OpenCodeLadder()[0], fixed); err != nil {
+		if err := checkEffective([]byte(v), model, fixed); err != nil {
 			problems = append(problems, err.Error())
 		}
 	}
 	if v, ok := one(MarkerModels, "models"); ok {
 		list := strings.Fields(v)
 		payload["models"] = list
-		if !slices.Equal(list, models.OpenCodeLadder()) {
-			problems = append(problems, fmt.Sprintf("the CLI can resolve %q, want exactly %q", list, models.OpenCodeLadder()))
+		if !slices.Equal(list, []string{model}) {
+			problems = append(problems, fmt.Sprintf("the CLI can resolve %q, want exactly %q", list, []string{model}))
 		}
 	}
 	if v, ok := one(MarkerKey, "key file"); ok {

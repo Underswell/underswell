@@ -8,7 +8,8 @@ import (
 const causeNetwork = "network" // its proxy could not get through to the model for a while
 
 // providerAddress is each runtime's model address, a line of its proxy image's allowlist.
-var providerAddress = map[string]string{"claude": "api.anthropic.com:443", "codex": "chatgpt.com:443", "opencode": "opencode.ai:443"}
+var providerAddress = map[string]string{"claude": "api.anthropic.com:443", "codex": "chatgpt.com:443", "opencode": "opencode.ai:443",
+	"copilot": "api.individual.githubcopilot.com:443"}
 
 // ModelAddress is the address of a runtime's model, a line of its proxy image's allowlist.
 func ModelAddress(runtime string) (string, bool) {

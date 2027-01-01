@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"underswell/internal/api"
 	"underswell/internal/auth"
 	"underswell/internal/authweb"
 	"underswell/internal/engine"
@@ -86,7 +87,7 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 	}
 	// The current model assignment must fit the unit before the engine starts; A4c: on the runtimes of
 	// this release.
-	if err := checkStartAssignment(ctx, reads.SettledReader(), ps.AssignmentKeys(), o.RuntimeNames()...); err != nil {
+	if err := checkStartAssignment(ctx, reads.SettledReader(), ps.AssignmentKeys(), startRuntimes(o.RuntimeNames(), o.SignedIn)...); err != nil {
 		return err
 	}
 	verdictDB, err := storage.NewVerdictDB(ctx, pools[storage.RoleLedger])
@@ -129,9 +130,11 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 	}
 	runs, cancelRuns := context.WithCancel(context.WithoutCancel(ctx))
 	waitBosun := func() {} // Bosun ends with the runs and is waited for before the engine and the pools close
+	waitProofs := func() {}
 	defer func() {
 		cancelRuns()
 		waitBosun()
+		waitProofs()
 		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeGrace)
 		defer cancel()
 		if cerr := eng.Close(cctx); cerr != nil && err == nil {
@@ -154,6 +157,8 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 		return err
 	}
 	scratch.Replace(settings.ScratchBytes)
+	prover, waitProofs := startProofs(ctx, runs, storage.NewModelListWriterOf(decisionDB),
+		engine.DeskAgent{Engine: eng, Instance: o.Instance, Image: dynamic.ExecImage(o.SandboxImage)}, actsOf(pools[storage.RoleAuth]), log)
 
 	svc, err := auth.New(auth.Config{Store: storage.NewAuthStore(pools[storage.RoleAuth]), Key: auth.FileKey(o.TOTPKeyFile), Clock: time.Now})
 	if err != nil {
@@ -180,11 +185,12 @@ func Run(ctx context.Context, o Options, ps product.Set, out io.Writer) (err err
 		return err
 	}
 	h, err := newServed(storage.NewAuthStore(pools[storage.RoleAuth]), sourceSecretsDir, Config{
-		Engine: eng, Auth: svc, Mail: desk, Acts: actsOf(pools[storage.RoleAuth]), Reads: reads, Decisions: decisionDB,
+		Engine: eng, Auth: svc, Mail: pagedMail{desk, webui.Placed}, Acts: actsOf(pools[storage.RoleAuth]), Reads: reads, Decisions: decisionDB,
 		Project:      Project{Name: o.ProjectName, Dir: o.ProjectDir, BaseCommit: o.ProjectBaseCommit, Volume: o.ProjectVolume, Ref: o.ProjectRef},
 		AllowedHosts: []string{addr}, AllowedOrigins: []string{"http://" + addr}, Log: log, RunContext: runs, Wake: seq.Wake,
-		Keys: ps.AssignmentKeys(), Runtimes: o.RuntimeNames(), Model: o.Model,
-		Facts: ConsoleFacts{Products: ps, SandboxImage: o.SandboxImage, Slots: o.Slots, Dynamic: dynamic, Scratch: scratch, OpenProjects: projects, Machines: consoleMachines(o, log), LookedAt: companion.lookedAt, ListensTo: storage.NewAuthStore(pools[storage.RoleAuth]).FirstAccountName, Bosun: companion},
+		Keys: ps.AssignmentKeys(), Runtimes: o.RuntimeNames(), SignedIn: o.SignedIn, Model: o.Model,
+		Facts: ConsoleFacts{Products: ps, SandboxImage: o.SandboxImage, Slots: o.Slots, Dynamic: dynamic, Scratch: scratch, OpenProjects: projects, Machines: consoleMachines(o, log), LookedAt: companion.lookedAt, ListensTo: storage.NewAuthStore(pools[storage.RoleAuth]).FirstAccountName, Bosun: companion,
+			Models: api.ModelPorts{Prover: proofsOf(o.SandboxImage, prover), Unit: o.Model, Steps: eng.StepKeys}},
 	}, vessel, contacts, srcCheck)
 	if err != nil {
 		return err
@@ -232,9 +238,7 @@ func engineConfig(o Options, c engine.ComposeConfig) engine.ComposeConfig {
 	c.SandboxImage, c.IdentityImage, c.ProxyImage = o.SandboxImage, o.IdentityImage, o.ProxyImage
 	c.Model, c.MaxTurns, c.Instance, c.Runtime = o.Model, o.MaxTurns, o.Instance, o.Runtime
 	c.Slots = o.Slots // 1 unless --slots says 2 (lanes B)
-	if o.ExtraRuntime != nil {
-		c.Extra = []engine.RuntimeImages{{Runtime: o.ExtraRuntime, IdentityImage: o.ExtraIdentityImage, ProxyImage: o.ExtraProxyImage}}
-	}
+	c.Extra = o.Extras()
 	c.S2 = o.ProjectVolume != ""
 	c.LandingBackupDir = o.LandingBackupDir
 	c.RunTimeout, c.VerifyTimeout = o.RunTimeout, o.VerifyTimeout // zero keeps the engine's

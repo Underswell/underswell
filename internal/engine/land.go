@@ -149,6 +149,9 @@ func (e *Engine) land(ctx context.Context, decisionID, accountID string, bosun *
 	r.RequestedAs = storage.LandingByPerson
 	if bosun != nil {
 		r.RequestedAs = storage.LandingByBosun
+		if r.AlreadyThere {
+			r.RequestedAs = "" // found made: who made it is not recorded, so it is not told as his
+		}
 	}
 	if err := e.cfg.LandingResults.Write(ctx, r); err != nil {
 		return storage.LandingResult{}, unresolved("settle the result", err)

@@ -25,16 +25,12 @@ func (e *RunAgainError) Error() string { return "already run again as task " + e
 // RunAgainError naming the newest one; another project, target, instruction or input than t's is ErrOtherProject. A refusal writes nothing,
 // and the failed task is never updated. The insert is CreateTaskAndOpenAttempt's.
 func (s *EngineStore) CreateAgainAndOpenAttempt(ctx context.Context, t NewTask, failedID, engineInstance string) (taskID, attemptID string, err error) {
-	tx, err := s.pool.Begin(ctx)
+	err = s.binding(ctx, func(tx pgx.Tx) error {
+		taskID, attemptID, err = runAgain(ctx, tx, t, failedID, engineInstance)
+		return err
+	})
 	if err != nil {
-		return "", "", fmt.Errorf("begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if taskID, attemptID, err = runAgain(ctx, tx, t, failedID, engineInstance); err != nil {
 		return "", "", err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", "", fmt.Errorf("commit: %w", err)
 	}
 	return taskID, attemptID, nil
 }

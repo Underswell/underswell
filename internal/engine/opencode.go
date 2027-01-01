@@ -32,13 +32,17 @@ func OpenCodeIdentityRunArgs(s OpenCodeIdentitySpec, check sandbox.MountChecker)
 	if err := opencoderun.CheckVector(s.Vector); err != nil {
 		return nil, err
 	}
-	if err := opencoderun.CheckEnv(s.Env); err != nil {
+	if err := ocCheckEnv(s.Env); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(s.Prompt) == "" || strings.ContainsRune(s.Prompt, 0) || len(s.Prompt) > maxPrompt {
 		return nil, fmt.Errorf("the prompt must be 1 to %d bytes of text", maxPrompt)
 	}
 	if err := check.Check(sandbox.Mount{Source: s.SockVolume, Target: sandbox.SockDir, Volume: true}); err != nil {
+		return nil, err
+	}
+	script, err := ocScript(s.Vector[5], false) // the checked vector's model
+	if err != nil {
 		return nil, err
 	}
 	env := []string{
@@ -62,6 +66,6 @@ func OpenCodeIdentityRunArgs(s OpenCodeIdentitySpec, check sandbox.MountChecker)
 			"--volume=" + sandbox.SessionVolumeFor(sandbox.OpenCodeSessionVolume, s.Slot) + ":" + sessionDir + ":ro",
 		},
 		env,
-		[]string{s.Image, "sh", "-c", tmuxScript(opencoderun.WorkDir, opencoderun.SetupScript(), s.Vector), "sh", s.Prompt},
+		[]string{s.Image, "sh", "-c", tmuxScript(opencoderun.WorkDir, script, s.Vector), "sh", s.Prompt},
 	), nil
 }

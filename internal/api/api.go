@@ -108,6 +108,10 @@ type Config struct {
 	// Keys are the unit's model assignment keys and Runtimes the runtimes an entry may name.
 	Keys     []models.Key
 	Runtimes []string
+
+	// SignedIn are the providers with a sign-in record; nil: the catalog does not tell it.
+	SignedIn []string
+
 	// Installation is what the console's reads show of this server; optional.
 	Installation Installation
 	// SandboxSink takes the sandbox settings' value after a stored revision, and SandboxFacts is the engine's last
@@ -120,6 +124,8 @@ type Config struct {
 	Machines Machines
 	// Default is what a job with no stored model entry runs on; nil for none.
 	Default *ModelDefault
+	// Models is what the routes of the list of models need beside the database.
+	Models ModelPorts
 }
 
 type tasks interface {
@@ -186,7 +192,7 @@ func Routes(c Config) ([]authweb.Route, *Console, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	h.inst, h.runtimes, h.keys = c.Installation, c.Runtimes, c.Keys
+	h.inst, h.runtimes, h.signedIn, h.keys = c.Installation, c.Runtimes, c.SignedIn, c.Keys
 	sw := &switchHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewSwitchWriterOf(c.Decisions), wake: c.Wake}
 	as := &assignmentHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewAssignmentWriterOf(c.Decisions), keys: c.Keys, runtimes: c.Runtimes, def: c.Default}
 	sb := &sandboxHandler{handler: h, reads: c.Reads.SettledReader(), writes: storage.NewSandboxSettingsWriterOf(c.Decisions), sink: c.SandboxSink, facts: c.SandboxFacts}
@@ -194,6 +200,7 @@ func Routes(c Config) ([]authweb.Route, *Console, error) {
 	routes := append(append(append(append(routeTable(h), switchRoutes(sw)...), assignmentRoutes(as)...), sandboxRoutes(sb)...), consoleReadRoutes(rd)...)
 	ex := &exclusionsHandler{handler: h, svc: exclusions.Service{Reads: c.Reads.SettledReader(), Writes: storage.NewExclusionWriterOf(c.Decisions)}}
 	routes = append(routes, exclusionsRoutes(ex)...)
+	routes = append(routes, modelRoutes(&modelHandler{handler: h, ModelPorts: c.Models, reads: c.Reads.SettledReader(), writes: storage.NewModelListWriterOf(c.Decisions)})...)
 	routes = append(routes, openRoutes(&openHandler{handler: h, open: c.OpenProjects})...)
 	routes = append(routes, machineRoutes(&machineHandler{handler: h, machines: c.Machines})...)
 	return routes, &Console{h: h, sw: sw, as: as}, nil
@@ -204,6 +211,7 @@ func Routes(c Config) ([]authweb.Route, *Console, error) {
 func Table() []authweb.Route {
 	t := append(append(append(append(append(routeTable(nil), switchRoutes(nil)...), assignmentRoutes(nil)...), sandboxRoutes(nil)...), vesselRoutes(nil)...), consoleReadRoutes(nil)...)
 	t = append(append(t, exclusionsRoutes(nil)...), append(openRoutes(nil), machineRoutes(nil)...)...)
+	t = append(t, modelRoutes(nil)...)
 	t = append(t, BosunSayRoutes(nil, storage.BosunPlace{}, nil, nil)...)                                                                      // the server mounts it (server.newHandler)
 	return append(append(append(t, sourceRoutes(nil)...), SourceCheckRoutes(nil, nil)...), append(trustRoutes(nil), historyRoutes(nil)...)...) // SW1, CK2 and the history: the server mounts them (server.newServed)
 }
@@ -215,6 +223,8 @@ type handler struct {
 	inst     Installation
 	runtimes []string
 	keys     []models.Key
+
+	signedIn []string
 }
 
 func routeTable(h *handler) []authweb.Route {

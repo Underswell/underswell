@@ -21,7 +21,7 @@ import (
 // any depth, is model. A stream that is not all JSON, has no turn, or leaves a turn open cannot be
 // judged and is refused.
 func CheckModel(stream io.Reader, model string) (int, error) {
-	if err := models.ValidateCodexProduct(model); err != nil {
+	if err := models.ValidateName("codex", model); err != nil {
 		return 0, err
 	}
 	sc := bufio.NewScanner(stream)

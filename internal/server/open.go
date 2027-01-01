@@ -83,15 +83,20 @@ func (p openProject) Release(ctx context.Context) {
 }
 
 // openWeb is what the console does with the open projects: the job it starts is the command's, with this
-// server's runtimes, model and limits.
-func openWeb(o Options, run context.Context, log *slog.Logger) api.OpenProjects {
+// server's runtimes, model and limits. jobTemplate is what every job that the console starts takes from this
+// server.
+func jobTemplate(o Options) openimage.Job {
 	template := openimage.Job{SecretsDir: filepath.Dir(o.ReaderPasswordFile), Model: o.Model, Runtime: o.Runtime.Name(),
-		Identity: o.IdentityImage, Proxy: o.ProxyImage, CPUs: o.GivenCPUs, Memory: o.GivenMemory}
-	if o.ExtraRuntime != nil {
-		template.ExtraRuntime, template.ExtraIdentity, template.ExtraProxy = o.ExtraRuntime.Name(), o.ExtraIdentityImage, o.ExtraProxyImage
+		Identity: o.IdentityImage, Proxy: o.ProxyImage, SignedIn: o.SignedIn, CPUs: o.GivenCPUs, Memory: o.GivenMemory}
+	for _, x := range o.Extras() {
+		template.Extras = append(template.Extras, openimage.JobRuntime{Name: x.Runtime.Name(), Identity: x.IdentityImage, Proxy: x.ProxyImage})
 	}
+	return template
+}
+
+func openWeb(o Options, run context.Context, log *slog.Logger) api.OpenProjects {
 	docker := openimage.Docker{}
-	service := &openweb.Service{Docker: docker, Run: run, Job: openweb.Self(docker, template), Registered: o.OpenProject, Log: log,
+	service := &openweb.Service{Docker: docker, Run: run, Job: openweb.Self(docker, jobTemplate(o)), Registered: o.OpenProject, Log: log,
 		Machine: (&machines.Service{Store: &machines.Store{Dir: machinesDir}}).NameOf}
 	go service.Resume(run)
 	return service

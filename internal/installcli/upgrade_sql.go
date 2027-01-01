@@ -20,6 +20,7 @@ const (
 		" false, true, '')))[1]::text, ' ' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace" +
 		" where n.nspname = 'uw' and c.relkind = 'r'"
 	sqlAssignment = "select coalesce((select id || ' ' || digest from uw.model_assignment_current), '-')"
+	sqlAddedRows  = "select count(*) from uw.%s where added_schema > %d"
 	sqlSessions   = "select count(*) from pg_stat_activity where datname = 'underswell' and pid <> pg_backend_pid()"
 )
 

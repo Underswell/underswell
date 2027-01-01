@@ -49,6 +49,7 @@ func Host() Env {
 		Terminal: func() bool { return isTerminal(os.Stdin) },
 		Attach:   runner.Attach,
 		Line:     typedLines(os.Stdin),
+		Locale:   orEnv("LC_ALL", orEnv("LC_MESSAGES", os.Getenv("LANG"))),
 		DataDir:  orEnv("UNDERSWELL_DATA_DIR", filepath.Join(data, "underswell")),
 		Link:     filepath.Join(orEnv("UNDERSWELL_BIN_DIR", filepath.Join(home, ".local", "bin")), "underswell"),
 		Self:     self,

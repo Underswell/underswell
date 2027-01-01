@@ -21,7 +21,7 @@ Si usa [Windows](windows.md) o una [Mac](mac.md), siga la guía de instalación 
   El primero debe decir rootless. Guía: https://docs.docker.com/engine/security/rootless/
 - git, curl, sha256sum y tar.
 - 10 GiB libres en el disco donde Docker guarda sus datos, y el puerto 127.0.0.1:7421 libre.
-- Una cuenta en Claude o ChatGPT, o una clave de OpenCode, y un navegador.
+- Una cuenta en Claude o ChatGPT, una clave de OpenCode o una cuenta de GitHub Copilot, y un navegador.
 - Para que Underswell vuelva solo después de reiniciar, sin iniciar sesión:
 
       loginctl enable-linger "$USER"
@@ -76,22 +76,60 @@ queda al actualizar.
 
 ## 5. Su proveedor
 
-Elija **uno** de estos comandos. Para ChatGPT, use `codex`.
+Ejecute **uno o más** de estos comandos. Para ChatGPT, use `codex`.
 
     underswell login claude
     underswell login codex
     underswell login opencode
+    underswell login copilot
 
 La primera vez se descarga y se verifica el programa de línea de comandos del proveedor (tarda
-unos minutos). Luego se abre su propio inicio de sesión: muestra una dirección que usted abre en el navegador.
-La sesión queda en un volumen de Docker en su máquina; Underswell nunca ve su contraseña.
+unos minutos). Luego se abre el inicio de sesión del proveedor. Para Claude y ChatGPT muestra una dirección que usted
+abre en el navegador. La sesión queda en un volumen de Docker en su máquina; Underswell nunca ve su contraseña.
+OpenCode y GitHub Copilot piden en cambio una clave o un token, como se explica abajo.
 
 `underswell login opencode` pide su clave de OpenCode: elija OpenCode en su lista y pegue allí la clave. Los
 proyectos agregados con `--open` trabajan con él como con Claude o Codex. Para elegir el modelo de OpenCode, abra
 en la consola web **Operaciones**, **Ver asignaciones**, ponga en cada rol el proveedor y el modelo
 (`opencode/claude-sonnet-5-5`) y guarde.
 
-Underswell usa dos proveedores como máximo. Si Claude y Codex están conectados, OpenCode queda fuera.
+### GitHub Copilot
+
+`underswell login copilot` no abre una página de inicio de sesión. Le pide pegar un token en la terminal:
+
+1. En GitHub, abra `github.com/settings/personal-access-tokens/new`. Necesita un token fine-grained de su cuenta
+   personal.
+2. **Resource owner:** su propia cuenta. Con una organización el permiso no aparece.
+3. Abra la pestaña **Account**, elija **Add permissions** y después **Copilot Requests**. No agregue nada más.
+4. Pegue el token y pulse Enter. No se muestra.
+
+Después Underswell le hace a Copilot una pregunta corta, para comprobar el token. Cuesta una pequeña parte de un
+crédito. El token queda en un volumen de Docker en su máquina.
+
+- Un plan gratuito solo funciona con la elección automática (`copilot/auto`). Un modelo por su nombre requiere un
+  plan de pago.
+- En los planes personales GitHub puede entrenar con lo que usted envía, salvo que lo desactive: github.com,
+  **Settings**, **Copilot**, **Features**.
+
+### Varios proveedores
+
+Todos los proveedores en los que usted inició sesión funcionan a la vez. Para elegir qué proveedor y modelo usa
+cada rol, abra en la consola web **Operaciones**, **Ver asignaciones**. `underswell status` muestra cuáles están
+conectados.
+
+Después de un inicio de sesión cuya comprobación no pasó, `underswell upgrade` se detiene, no cambia nada y vuelve a pedir ese inicio de sesión.
+
+### Su propia lista de modelos
+
+En la consola web puede llevar su propia lista de modelos. Necesita un proyecto y un proveedor conectado.
+
+- **Agregar un nombre.** Underswell primero le hace al proveedor una pregunta corta con ese modelo. El nombre se
+  guarda solo si el modelo contesta. Esto gasta un poco de su plan.
+- **Nombres.** Escriba el nombre completo. Los de OpenCode empiezan con `opencode/` y los de Copilot con `copilot/`.
+  Palabras cortas como `auto` o `latest` se rechazan; la excepción es `copilot/auto`.
+- **Administrar.** Puede ponerle un apodo a un modelo o quitarlo. Un modelo que está en uso no se puede quitar.
+
+Cada proveedor tiene su propio modelo predeterminado.
 
 ## 6. Su proyecto
 
@@ -124,7 +162,7 @@ Una segunda instalación en la misma computadora (otra cuenta) necesita otro pue
 
 ## Estado, detener, sincronizar
 
-    underswell status            qué está funcionando, los proveedores, el proyecto y el paso siguiente
+    underswell status            qué está funcionando, los proveedores, los proyectos y el paso siguiente
     underswell down              detiene; no borra nada
     underswell up                arranca otra vez
     underswell project sync      trae a la copia de Underswell los commits de su carpeta
@@ -136,7 +174,16 @@ muestra el comando que hay que ejecutar.
 
 ## Actualizar y volver atrás
 
-Ejecute el comando de instalación de la versión nueva. Sustituya `VERSION` por la versión que quiere instalar.
+Desde la 0.60, un solo comando actualiza a la última versión publicada:
+
+    underswell upgrade
+
+Busca la versión más nueva, la descarga, rechaza cualquier archivo cuyo SHA-256 no sea el de la lista y actualiza.
+No pregunta antes de empezar. Si usted ya tiene la más nueva, lo dice. Ejecútelo con la cuenta que instaló
+Underswell, no como root.
+
+Para ir a una versión que usted elija, o para salir de la 0.59 o una anterior, ejecute el comando de instalación
+de la versión nueva. Sustituya `VERSION` por la versión que quiere instalar, por ejemplo `v0.60.0`.
 Ejecute la primera línea y revise el resultado antes de pasar a la segunda.
 
     underswell upgrade --check VERSION
@@ -145,7 +192,7 @@ Ejecute la primera línea y revise el resultado antes de pasar a la segunda.
 La comprobación solo descarga y construye lo necesario. La actualización concede hasta 540 segundos a la
 tarea en curso para que termine. Luego detiene la aplicación, hace una copia de seguridad, actualiza la base
 de datos, cambia el comando a la nueva versión y vuelve a arrancar. Si el proceso se detiene, siga las
-instrucciones en pantalla. Para reanudarlo, ejecute `underswell upgrade` sin indicar la versión.
+instrucciones en pantalla. Para reanudar una actualización que se detuvo, ejecute `underswell upgrade` sin indicar la versión.
 
 Para volver a la versión anterior, ejecute el siguiente comando.
 
@@ -166,7 +213,7 @@ El commit permanece en su repositorio.
 | STOP port | Cierre el programa que usa ese puerto (`ss -ltnp` lo muestra) o elija otro con `underswell port PUERTO`. |
 | STOP disk | Libere espacio: hacen falta al menos 10 GiB. |
 | warn linger | `loginctl enable-linger "$USER"` |
-| no provider is connected | `underswell login claude`, `underswell login codex` o `underswell login opencode` |
+| no provider is connected | `underswell login claude`, `underswell login codex`, `underswell login opencode` o `underswell login copilot` |
 
 ## Quitarlo y empezar de cero
 
@@ -195,6 +242,7 @@ inglés.
         have=" $(docker volume ls -q | tr '\n' ' ') "
         for volume in $(echo "uw-secrets uw-pgsecret uw-pgdata uw-backups uw-claude-session uw-codex-session
           uw-claude-session-2 uw-codex-session-2 uw-opencode-session uw-opencode-session-2
+          uw-copilot-session uw-copilot-session-2
           uw-machines uw-source-secrets uw-project-NAME-repository uw-upgrades"); do
           case "$have" in *" $volume "*)
             made=$(docker volume inspect --format '{{.CreatedAt}}' "$volume")

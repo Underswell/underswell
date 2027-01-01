@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,10 +52,11 @@ type Options struct {
 	// DynamicGo is --dynamic-go: the Go products run in the dynamic sandbox; false, the default, keeps them on the
 	// server's image. It needs --core-image and --deps-proxy-image.
 	DynamicGo bool
-	// ExtraRuntime, ExtraIdentityImage and ExtraProxyImage are the release's second runtime and its two
-	// images by digest; a nil ExtraRuntime is none.
-	ExtraRuntime                        engine.Runtime
-	ExtraIdentityImage, ExtraProxyImage string
+	// Extras are the release's runtimes beside Runtime, each with its two images by digest, in order.
+	// Extras reads them. An array, so that Options stay comparable.
+	ExtraRuntimes []engine.RuntimeImages
+	// SignedIn are the providers with a sign-in record (--signed-in): nil when the flag is not given.
+	SignedIn []string
 	// VesselListen is the UW Vessel runner listener's loopback address; empty, the default, is off.
 	VesselListen string
 	// Limits, RunTimeout and VerifyTimeout are the installation's limits, start flags only; the zero value of each
@@ -108,9 +110,20 @@ func ParseOptions(args []string) (Options, error) {
 	fs.StringVar(&o.DepsProxyImage, "deps-proxy-image", "", "")
 	fs.StringVar(&o.ToolchainPins, "toolchain-pins", "", "")
 	runtime := fs.String("runtime", "claude", "")
-	extra := fs.String("extra-runtime", "", "")
-	fs.StringVar(&o.ExtraIdentityImage, "extra-identity-image", "", "")
-	fs.StringVar(&o.ExtraProxyImage, "extra-proxy-image", "", "")
+	var extra, extraIdentity, extraProxy []string // the k-th of each is one runtime's
+	// A group begun before the one before it is whole could give one runtime another's image.
+	apart := false
+	into := func(to *[]string) func(string) error {
+		return func(v string) error {
+			apart = apart || len(*to) > min(len(extra), len(extraIdentity), len(extraProxy))
+			*to = append(*to, v)
+			return nil
+		}
+	}
+	signedIn := fs.String("signed-in", "", "")
+	fs.Func("extra-runtime", "", into(&extra))
+	fs.Func("extra-identity-image", "", into(&extraIdentity))
+	fs.Func("extra-proxy-image", "", into(&extraProxy))
 	fs.IntVar(&o.MaxTurns, "max-turns", 20, "")
 	fs.IntVar(&o.Slots, "slots", 1, "")
 	fs.StringVar(&o.Instance, "instance", "underswell", "")
@@ -149,7 +162,10 @@ func ParseOptions(args []string) (Options, error) {
 		return Options{}, err
 	}
 	o.Runtime = rt
-	if err := o.setExtra(*extra, *runtime); err != nil {
+	if err := o.setExtras(extra, extraIdentity, extraProxy, *runtime, apart); err != nil {
+		return Options{}, err
+	}
+	if err := o.setSignedIn(fs, *signedIn); err != nil {
 		return Options{}, err
 	}
 	runtimeDefaults(fs, &o)
@@ -195,16 +211,9 @@ func ParseOptions(args []string) (Options, error) {
 		return Options{}, checkMaxTurns(o.MaxTurns) // 1 to the engine's cap, at the start
 	case checkSlots(o.Slots) != nil:
 		return Options{}, checkSlots(o.Slots) // 1 or 2, at the start (lanes B)
-	case rt.ValidateModel(o.Model) != nil:
+	case !slices.Contains(unitModels(*runtime), o.Model): // the flag keeps the closed names
 		// An unknown --model names the runtime's whole approved catalog. (checked)
-		approvedCatalog := models.Allowed()
-		if *runtime == "codex" {
-			approvedCatalog = models.CodexProposed()
-		}
-		if *runtime == "opencode" {
-			approvedCatalog = models.OpenCodeLadder()
-		}
-		return Options{}, fmt.Errorf("--model must be one of %s", strings.Join(approvedCatalog, ", "))
+		return Options{}, fmt.Errorf("--model must be one of %s", strings.Join(unitModels(*runtime), ", "))
 	}
 	fs.Visit(func(f *flag.Flag) {
 		swift.limitGiven = swift.limitGiven || f.Name == "remote-verify-limit"
@@ -282,26 +291,64 @@ func (o Options) checkConsoleBundle() error {
 	return nil
 }
 
-// setExtra sets the extra runtime: the three flags come all or none, the runtime is claude or codex and
-// not the primary, and both images are named by digest (the form), never by a tag. An error never quotes
-// a value.
-func (o *Options) setExtra(name, primary string) error {
-	switch {
-	case name == "" && o.ExtraIdentityImage == "" && o.ExtraProxyImage == "":
+// setExtras sets the extra runtimes: the three flags repeat in step, each runtime is claude, codex, opencode or
+// copilot, not the primary and named once, and both of its images are named by digest (the form), never by a tag.
+// An error never quotes a value.
+func (o *Options) setExtras(names, identities, proxies []string, primary string, apart bool) error {
+	if len(names)+len(identities)+len(proxies) == 0 {
 		return nil
-	case name == "" || o.ExtraIdentityImage == "" || o.ExtraProxyImage == "":
-		return errors.New("--extra-runtime, --extra-identity-image and --extra-proxy-image go together")
-	case name == primary:
-		return errors.New("--extra-runtime must differ from --runtime")
-	case !sandbox.ImageByDigest(o.ExtraIdentityImage) || !sandbox.ImageByDigest(o.ExtraProxyImage):
-		return errors.New("--extra-identity-image and --extra-proxy-image must name the images by digest (name@sha256:<64 hex>)")
 	}
-	rt, err := engine.RuntimeByName(name)
-	if err != nil {
-		return errors.New("--extra-runtime must be claude, codex or opencode")
+	together := errors.New("--extra-runtime, --extra-identity-image and --extra-proxy-image go together")
+	if apart || len(identities) != len(names) || len(proxies) != len(names) {
+		return together
 	}
-	o.ExtraRuntime = rt
+	for i, name := range names {
+		switch {
+		case name == "" || identities[i] == "" || proxies[i] == "":
+			return together
+		case name == primary:
+			return errors.New("--extra-runtime must differ from --runtime")
+		case slices.Contains(names[:i], name):
+			return errors.New("--extra-runtime names each runtime once")
+		case !sandbox.ImageByDigest(identities[i]) || !sandbox.ImageByDigest(proxies[i]):
+			return errors.New("--extra-identity-image and --extra-proxy-image must name the images by digest (name@sha256:<64 hex>)")
+		}
+		rt, err := engine.RuntimeByName(name)
+		if err != nil {
+			return errors.New("--extra-runtime must be claude, codex, opencode or copilot")
+		}
+		o.ExtraRuntimes = append(o.ExtraRuntimes, engine.RuntimeImages{Runtime: rt, IdentityImage: identities[i], ProxyImage: proxies[i]})
+	}
 	return nil
+}
+
+// setSignedIn sets SignedIn when --signed-in is given: claude, codex, opencode or copilot, each once, separated by
+// commas; an empty value is nobody, never nil.
+func (o *Options) setSignedIn(fs *flag.FlagSet, value string) error {
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "signed-in" })
+	if !given {
+		return nil
+	}
+	o.SignedIn = []string{}
+	if value == "" {
+		return nil
+	}
+	for _, name := range strings.Split(value, ",") {
+		if _, err := engine.RuntimeByName(name); err != nil || name == "" || slices.Contains(o.SignedIn, name) {
+			return errors.New("--signed-in names claude, codex, opencode or copilot, each once")
+		}
+		o.SignedIn = append(o.SignedIn, name)
+	}
+	return nil
+}
+
+// Extras are the configured runtimes beside Runtime, in order; nil is none.
+func (o Options) Extras() []engine.RuntimeImages {
+	if len(o.ExtraRuntimes) == 0 {
+		return nil
+	}
+	return slices.Clone(o.ExtraRuntimes)
 }
 
 // runtimeDefaults fills omitted image and model flags from the runtime's defaults.
@@ -322,4 +369,17 @@ func runtimeDefaults(fs *flag.FlagSet, o *Options) {
 			*d.field = d.value
 		}
 	}
+}
+
+// unitModels is the approved catalog the unit's --model is one of.
+func unitModels(runtime string) []string {
+	switch runtime {
+	case "codex":
+		return models.CodexProposed()
+	case "opencode":
+		return models.OpenCodeLadder()
+	case "copilot":
+		return models.CopilotLadder()
+	}
+	return models.Allowed()
 }

@@ -3,6 +3,7 @@ package openweb
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"underswell/internal/openimage"
 )
@@ -53,7 +54,7 @@ func (s *Service) rest(ctx context.Context, name string) error {
 	waiting, err := s.pending(ctx, name)
 	if err != nil {
 		return err
-	} else if len(waiting) > 0 {
+	} else if slices.ContainsFunc(waiting, func(m openimage.Message) bool { return !m.Noticed }) { // no agent gets a noticed one
 		return ErrWords
 	}
 	// The job once more: one that came or changed meanwhile may have made a newer image.

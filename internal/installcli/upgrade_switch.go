@@ -1,10 +1,10 @@
 package installcli
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 // switchOver is S0 and S1: the database at this release's schema with the model assignment of M1;
@@ -26,15 +26,16 @@ func (u *upgradeRun) switchOver() error {
 	if err := SaveRelease(u.env.StateDir, r); err != nil {
 		return err
 	}
-	if err := saveIdentities(u.env, u.j.Facts); err != nil {
+	if err := saveIdentities(u.ctx, u.env, u.j.Facts); err != nil {
 		return err
 	}
 	u.say("switched: %s runs %s; release.json names %s as the previous release", u.env.Link, u.to.Version, from.Version)
 	return nil
 }
 
-// saveIdentities writes the login records that name the identity images which identities found usable.
-func saveIdentities(env Env, facts map[string]string) error {
+// saveIdentities gives the login records the identity images which identities found usable. A record keeps what it
+// says of its session, and takes the date of the check that was made; one that needs a sign-in by now is left as it is.
+func saveIdentities(ctx context.Context, env Env, facts map[string]string) error {
 	for key, image := range facts {
 		record, ok := strings.CutPrefix(key, "identity-")
 		if !ok {
@@ -44,7 +45,24 @@ func saveIdentities(env Env, facts map[string]string) error {
 		if n, ok := strings.CutSuffix(record, "-2"); ok {
 			name, slot = n, 2
 		}
-		s := Session{Provider: name, Image: image, Checked: env.Now().UTC().Format(time.RFC3339), Usable: true}
+		take, _, err := slotAnswer(ctx, env, providerNamed(name), slot, true)
+		if err != nil {
+			return err
+		}
+		if !take {
+			continue
+		}
+		s, found, err := loadSession(env.StateDir, name, slot)
+		if err != nil {
+			return err
+		}
+		if !found { // a record that is not there is never made here
+			continue
+		}
+		if at := facts["checked-"+record]; at != "" {
+			s.Checked = at
+		}
+		s.Image, s.Proxy = image, facts["proxy-"+record] // only a proxy built here has a fact, and only such a record names one
 		if err := saveSession(env.StateDir, s, slot); err != nil {
 			return err
 		}

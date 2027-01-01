@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"underswell/internal/openimage"
 	"underswell/internal/prep"
 )
 
@@ -62,6 +63,16 @@ func gcRead(ctx context.Context, env Env, opt GCOptions) (GCInput, error) {
 	for _, line := range strings.Split(strings.TrimSpace(apps.Stdout), "\n") {
 		if line != "" {
 			in.Apps = append(in.Apps, strings.TrimPrefix(line, kept))
+		}
+	}
+	aside, err := must(ctx, env.Runner, "list the containers of refused turns", docker("ps", "--all", "--no-trunc", "--size", "--filter", "name=^/"+kept+openimage.RefusedName,
+		"--format", "{{.Names}}\t{{.ID}}\t{{.Label \"uw.role\"}}\t{{.Label \""+openimage.LabelProject+"\"}}\t{{.Size}}"))
+	if err != nil {
+		return in, err
+	}
+	for _, line := range strings.Split(strings.TrimSpace(aside.Stdout), "\n") {
+		if r, ok := refusedBox(kept, line); ok {
+			in.Refused = append(in.Refused, r)
 		}
 	}
 	up, err := must(ctx, env.Runner, "look for the application", docker("ps", "--filter", "name=^"+appContainer+"$", "--filter", "status=running", "--format", "{{.Names}}"))
@@ -123,4 +134,20 @@ func gcTags(ctx context.Context, env Env, in *GCInput, ids []string) (theirs map
 		}
 	}
 	return theirs, nil
+}
+
+// keptRefusal is a container that was set apart: only one whose name, ID, role and project agree is named.
+type keptRefusal struct{ Name, ID, Size string }
+
+func refusedBox(kept, line string) (keptRefusal, bool) {
+	f := strings.Split(line, "\t")
+	if len(f) != 5 || len(f[1]) < 12 || !openimage.OpenRole(f[2]) {
+		return keptRefusal{}, false
+	}
+	project, named := strings.CutPrefix(f[0], kept+openimage.RefusedName)
+	project, suffixed := strings.CutSuffix(project, "-"+f[1][:12])
+	if !named || !suffixed || project == "" || f[3] != "" && f[3] != project {
+		return keptRefusal{}, false
+	}
+	return keptRefusal{f[0], f[1], f[4]}, true
 }

@@ -21,6 +21,22 @@ type currentAssignments interface {
 	CurrentAssignment(ctx context.Context) (storage.StoredAssignment, error)
 }
 
+// startRuntimes are the runtimes a stored entry may name at a start: those served and, when it is told who
+// has signed in, those nobody has: a task of such an entry fails and says so, and the server starts. So the
+// first sign-in of another provider leaves no server that cannot start.
+func startRuntimes(served, signedIn []string) []string {
+	if signedIn == nil {
+		return served
+	}
+	out := slices.Clone(served)
+	for _, name := range []string{"claude", "codex", "opencode", "copilot"} {
+		if !slices.Contains(signedIn, name) && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 // checkStartAssignment refuses a start whose keys are not checked, whose read fails, whose current
 // revision lacks a key (naming every missing one) or holds an entry of a runtime outside runtimes.
 // Every refusal begins with startcheck.AssignmentRefusal, which the host command's upgrade health

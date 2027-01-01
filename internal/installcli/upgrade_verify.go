@@ -34,6 +34,9 @@ func (u *upgradeRun) verify() error {
 	if err := u.identities(); err != nil {
 		return err
 	}
+	if err := u.runtimes(); err != nil {
+		return err
+	}
 	if err := u.room(); err != nil {
 		return err
 	}

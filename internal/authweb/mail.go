@@ -57,6 +57,17 @@ func (h *handler) mailReady(ctx context.Context) (bool, error) {
 	return ready, err
 }
 
+// unopened is the true cause where a link would be mailed and no page opens it.
+const unopened = "mail is set up, but the console that is served has no page that opens a mailed link, so no link was made: " +
+	"place a console with underswell console DIR sha256:DIGEST, then run underswell down and underswell up"
+
+// noPage says that mail is set up and no page opens a mailed link: no link is then made for the mail, and none that
+// is there is made void. A desk that cannot say has its pages.
+func (h *handler) noPage(ready bool) bool {
+	m, ok := h.mail.(interface{ Opens() bool })
+	return ready && ok && !m.Opens()
+}
+
 // mailForLink is mailReady where a link is made all the same: a link works without mail.
 func (h *handler) mailForLink(ctx context.Context) bool {
 	ready, _ := h.mailReady(ctx)

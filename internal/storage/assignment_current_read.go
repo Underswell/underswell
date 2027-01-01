@@ -41,3 +41,14 @@ func (r *SettledReader) CurrentAssignment(ctx context.Context) (StoredAssignment
 	}
 	return a, nil
 }
+
+// GeneralModel is the general model of revision id while it is the current one, "" when it was not said.
+// It is read apart, so that CurrentAssignment (the drain check's too) asks an older schema nothing new.
+func (r *SettledReader) GeneralModel(ctx context.Context, id int64) (string, error) {
+	var name string
+	err := r.pool.QueryRow(ctx, "SELECT coalesce(general, '') FROM model_assignment_current WHERE id = $1", id).Scan(&name)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("read the general model: %w", err)
+	}
+	return name, nil
+}
