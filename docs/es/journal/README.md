@@ -10,6 +10,7 @@ Las fechas y las horas de la bitácora están en UTC.
 
 ## Enero de 2027
 
+- [2 de enero · Lassie vuelve a casa](2027-01-02.md) · Dos archivos sin commit y una suma que desapareció con todas las pruebas en verde.
 - [1 de enero · Los dos cuatros](2027-01-01.md) · Una previsión, una máquina vacía y cuatro veces en que hubo que pedir ayuda.
 
 ## Cómo llegamos hasta aquí
