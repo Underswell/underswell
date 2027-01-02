@@ -23,8 +23,6 @@ alongside the code.
 
 [The Missing Test](docs/en/Underswell-The-Missing-Test.pdf) · A letter from Danilo, founder of Audeliz (PDF, 12 pages, January 1, 2027).
 
-[Captain’s Log](docs/en/journal/README.md) · Daily notes on building Underswell, including what went wrong.
-
 ## One task, from words to commit
 
 1. **Add your project folder.** An agent works out how to run your project. Underswell repeats the steps in a

@@ -24,8 +24,6 @@ para que usted pueda revisar la evidencia junto al código.
 
 [La prueba que faltaba](docs/es/Underswell-La-prueba-que-faltaba.pdf) · Carta de Danilo, fundador de Audeliz (PDF, 12 páginas, 1 de enero de 2027).
 
-[La bitácora del capitán](docs/es/journal/README.md) · El día a día de construir Underswell, incluidos los tropiezos.
-
 ## Una tarea, desde las palabras hasta el commit
 
 1. **Agregue la carpeta del proyecto.** Un agente averigua cómo ejecutarlo. Underswell repite los pasos en un
