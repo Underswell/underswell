@@ -10,6 +10,7 @@ All dates and times in this log are in UTC.
 
 ## January 2027
 
+- [January 2 · Lassie comes home](2027-01-02.md) · Two uncommitted files and a sum that went missing while every test passed.
 - [January 1 · Two fours](2027-01-01.md) · A forecast, a clean machine and four times we needed help.
 
 ## How we got here
